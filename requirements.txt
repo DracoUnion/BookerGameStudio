@@ -1,8 +1,10 @@
 # Runtime dependencies
-# The LLM client layer (BookerGameStudio/openai.py) drives the official `openai`
-# SDK for chat / vision / image generation; model commands import it lazily so
-# non-LLM commands still run without it.
+# The LLM client layer (openai.py) uses the official `openai` SDK for the
+# model commands; the video client (seedance.py) uses `requests` to talk to
+# Volcano Ark. Subcommands import these lazily so non-model commands still run
+# without them installed.
 openai>=1.30
+requests>=2.31
 
 # Development / test extras:
 pytest>=7

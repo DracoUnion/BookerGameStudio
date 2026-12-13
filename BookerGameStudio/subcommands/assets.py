@@ -96,14 +96,17 @@ def _assets_providers(json_out: bool) -> int:
 
 
 def _assets_gen(args: argparse.Namespace) -> int:
-    """Generate one image via ``OpenAIClient.call_tti`` (paid, opt-in with ``--yes``)."""
+    """Generate one asset (real call). ``--kind video`` goes through
+    ``SeedanceClient``; the default (image) goes through ``OpenAIClient.call_tti``.
+    """
     import os
-    from ..openai import LLMError, OpenAIClient
     prompt = (getattr(args, "prompt", None) or "").strip()
     if not prompt:
-        raise UsageError('bgs assets gen <dir> --prompt "..." [--out p] [--size 1024x1024] --yes')
-    if not getattr(args, "yes", False):
-        raise UsageError("image generation is a paid call: rerun with --yes")
+        raise UsageError('bgs assets gen <dir> --prompt "..." [--kind image|video] [--out p]')
+    if getattr(args, "kind", None) == "video":
+        return _assets_gen_video(args, prompt)
+
+    from ..openai import LLMError, OpenAIClient
     key = getattr(args, "tti_key", None) or getattr(args, "key", None) or os.environ.get("OPENAI_API_KEY")
     host = getattr(args, "tti_host", None) or getattr(args, "host", None)
     model = getattr(args, "im", None) or getattr(args, "tti_model", None) or getattr(args, "model", None)
@@ -128,6 +131,29 @@ def _assets_gen(args: argparse.Namespace) -> int:
     out.write_bytes(blob)
     print(json.dumps({"file": str(out), "model": model, "size": size, "bytes": len(blob)}, indent=2)
           if getattr(args, "json", False) else f"✓ {out} ({len(blob)} bytes, {model})")
+    return EXIT_PASS
+
+
+def _assets_gen_video(args: argparse.Namespace, prompt: str) -> int:
+    """Text-to-video via ``SeedanceClient`` (``-sk/-sh/-sm`` globals)."""
+    from ..seedance import SeedanceAuthError, SeedanceError, create_client_from_args
+    try:
+        client = create_client_from_args(args)
+    except SeedanceAuthError as error:
+        raise UsageError(str(error))
+    out = Path(getattr(args, "out", None) or
+               Path(getattr(args, "target", None) or ".").resolve() / "design" / "art-raw" / "generated.mp4")
+    try:
+        task_id = client.create_video_task(prompt, duration=int(getattr(args, "seconds", None) or 8))
+        video_url = client.wait_video_task(task_id)
+        downloaded = client.download_video(video_url, str(out))
+    except SeedanceError as error:
+        print(f"bgs: {error}")
+        return EXIT_FAIL
+    finally:
+        client.close()
+    print(json.dumps({"file": str(downloaded), "provider": "seedance"}, indent=2)
+          if getattr(args, "json", False) else f"✓ {downloaded} (seedance)")
     return EXIT_PASS
 
 
@@ -177,11 +203,11 @@ def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     p_imp.add_argument("--kind"); p_imp.add_argument("--license"); p_imp.add_argument("--author")
     p_imp.add_argument("--json", action="store_true")
     p_imp.set_defaults(action="import")
-    p_gen = sub.add_parser("gen", help="Generate one opted-in image via OpenAIClient (paid, --yes).")
+    p_gen = sub.add_parser("gen", help="Generate one image/video via OpenAIClient/SeedanceClient (real call).")
     p_gen.add_argument("target", nargs="?")
     p_gen.add_argument("--provider"); p_gen.add_argument("--prompt")
     p_gen.add_argument("--out"); p_gen.add_argument("--kind"); p_gen.add_argument("--size")
-    p_gen.add_argument("--yes", action="store_true")
+    p_gen.add_argument("--seconds")
     p_gen.add_argument("--json", action="store_true")
     p_gen.set_defaults(action="gen")
     p_prov = sub.add_parser("providers", help="List the generation providers.")

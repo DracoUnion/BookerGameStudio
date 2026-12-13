@@ -13,9 +13,10 @@ authors = [{ name = "wizardforcel" }]
 keywords = ["game-anything", "cli", "agent", "harness"]
 
 # The LLM client layer (openai.py) uses the official `openai` SDK for the
-# model commands; subcommands import it lazily so non-LLM commands still run
-# without it installed.
-dependencies = ["openai>=1.30"]
+# model commands; the video client (seedance.py) uses `requests` for Volcano
+# Ark. Subcommands import these lazily so non-model commands still run without
+# them installed.
+dependencies = ["openai>=1.30", "requests>=2.31"]
 
 [project.optional-dependencies]
 test = ["pytest>=7"]

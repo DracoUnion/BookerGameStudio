@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from BookerGameStudio import openai as bgs_openai
+from BookerGameStudio import seedance as bgs_seedance
 from BookerGameStudio.__main__ import main
 
 
@@ -86,6 +87,55 @@ def _valid_png(tmp_path: Path, name: str = "frame.png") -> Path:
     return path
 
 
+def test_seedance_from_args_no_key(tmp_path, monkeypatch) -> None:
+    from argparse import Namespace
+    monkeypatch.delenv("SEEDANCE_API_KEY", raising=False)
+    from BookerGameStudio.seedance import SeedanceAuthError
+    with pytest.raises(SeedanceAuthError):
+        bgs_seedance.create_client_from_args(Namespace(seedance_key=None, seedance_host=None,
+                                                       seedance_model=None, poll_timeout=600))
+
+
+def test_seedance_model_alias() -> None:
+    assert bgs_seedance._resolve_model("seedance-2.0", "seedance-2.0") == "doubao-seedance-2-0-260128"
+    assert bgs_seedance._resolve_model("doubao-seedance-2-0-260128", "x") == "doubao-seedance-2-0-260128"
+
+
+def test_seedance_video_flow(tmp_path) -> None:
+    class _Resp:
+        def __init__(self, status=200, json_data=None, text=""):
+            self.status_code, self._json, self.text = status, json_data or {}, text
+
+        def json(self):
+            return self._json
+
+    class _Session:
+        def post(self, url, json=None, timeout=None):
+            if url.endswith("/contents/generations/tasks"):
+                return _Resp(200, {"id": "t1"})
+            return _Resp(200, {"data": [{"url": "http://x/img.png"}]})
+
+        def get(self, url, timeout=None, **kw):
+            if "/contents/generations/tasks/" in url:
+                return _Resp(200, {"status": "succeeded", "content": {"video_url": "http://x/v.mp4"}})
+            return _Resp(404, {}, "nf")
+
+    client = bgs_seedance.SeedanceClient(api_key="k", model="seedance-2.0")
+    client._http = _Session()
+    task_id = client.create_video_task("a ball bounces", duration=8, first_frame=None)
+    assert task_id == "t1"
+    assert client.wait_video_task(task_id) == "http://x/v.mp4"
+
+
+def test_art_make_video_cli_no_key(tmp_path, monkeypatch) -> None:
+    pkg_dir = tmp_path / "g"
+    run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
+    monkeypatch.delenv("SEEDANCE_API_KEY", raising=False)
+    code, out = run(["art", "make", str(pkg_dir), "video", "--as", "clip",
+                     "--prompt", "a ball bounces"])
+    assert code == 2  # missing Seedance key is a setup error (reported on stderr)
+
+
 def test_openai_call_llm_retry(monkeypatch) -> None:
     _patch_sdk(monkeypatch, content="hello")
     client = bgs_openai.OpenAIClient(api_key="k", base_url="https://api.test/v1", stream=False)
@@ -115,16 +165,15 @@ def test_art_critique_cli_no_key(tmp_path, monkeypatch) -> None:
     run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
     frame = _valid_png(tmp_path)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    code, out = run(["art", "critique", str(pkg_dir), "--image", str(frame), "--yes"])
+    code, out = run(["art", "critique", str(pkg_dir), "--image", str(frame)])
     assert code == 2  # missing key is a setup error (reported on stderr)
 
 
-def test_art_critique_cli_refuses_without_yes(tmp_path) -> None:
+def test_art_critique_requires_prompt_or_image(tmp_path) -> None:
     pkg_dir = tmp_path / "g"
     run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
-    code, out = run(["-k", "KEY", "-m", "m", "art", "critique", str(pkg_dir),
-                     "--prompt", "is it readable"])
-    assert code == 2  # a paid model call requires --yes
+    code, out = run(["-k", "KEY", "-m", "m", "art", "critique", str(pkg_dir)])
+    assert code == 2  # a review needs at least one frame or a question
 
 
 def test_art_critique_ok(tmp_path, monkeypatch) -> None:
@@ -133,7 +182,7 @@ def test_art_critique_ok(tmp_path, monkeypatch) -> None:
     frame = _valid_png(tmp_path)
     _patch_sdk(monkeypatch, content="tighten the lighting")
     code, out = run(["-ST", "-k", "KEY", "-vm", "vis-model", "art", "critique", str(pkg_dir),
-                     "--image", str(frame), "--yes"])
+                     "--image", str(frame)])
     assert code == 0 and "tighten the lighting" in out
 
 
@@ -142,7 +191,7 @@ def test_assets_gen_ok(tmp_path, monkeypatch) -> None:
     run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
     _patch_sdk(monkeypatch)
     code, out = run(["-ik", "KEY", "-im", "gpt-image-1", "assets", "gen", str(pkg_dir),
-                     "--prompt", "a blue cube", "--yes"])
+                     "--prompt", "a blue cube"])
     assert code == 0 and "gpt-image-1" in out
     assert (pkg_dir / "design" / "art-raw" / "generated.png").is_file()
 
@@ -154,7 +203,7 @@ def test_art_gen_ok(tmp_path, monkeypatch) -> None:
     (pkg_dir / "design" / "art-prompts" / "keyart.txt").write_text("hero shot\n")
     _patch_sdk(monkeypatch)
     code, out = run(["-k", "KEY", "-m", "gpt-image-1", "art", "gen", str(pkg_dir),
-                     "--as", "keyart", "--yes"])
+                     "--as", "keyart"])
     assert code == 0 and "keyart.png" in out
     assert (pkg_dir / "design" / "art-raw" / "keyart.png").is_file()
 

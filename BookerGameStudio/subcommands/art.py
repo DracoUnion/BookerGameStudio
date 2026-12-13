@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 from ..runtime import gate_report, load_package, require_node
@@ -132,21 +133,19 @@ _DEFAULT_CRITIQUE_PROMPT = (
 
 
 def _art_critique(args: argparse.Namespace) -> int:
-    """Run a model review of the game's frames via OpenAIClient (opted-in paid call).
+    """Run a model review of the game's frames via OpenAIClient (real call).
 
     Model, host, key and sampling come from the global LLM arguments
     (``-m/-vm``, ``-H``, ``-k``, ``-tm`` …); ``-vm`` (visual model) wins for
-    multi-image reviews. The call is a paid model request, gated by ``--yes``.
+    multi-image reviews.
     """
     import os
     images = list(getattr(args, "image", None) or [])
     prompt = (getattr(args, "prompt", None) or "").strip()
     usage = ('bgs -k KEY -H URL art critique <dir> [--image <shot.png> ...] '
-             '[--prompt "<question>"] --yes')
+             '[--prompt "<question>"]')
     if not images and not prompt:
         raise UsageError(usage)
-    if not getattr(args, "yes", False):
-        raise UsageError("model review is a paid call: rerun with --yes")
     key = getattr(args, "key", None) or os.environ.get("OPENAI_API_KEY")
     if not key:
         raise UsageError("set -k/--key (or OPENAI_API_KEY) to call the model")
@@ -176,7 +175,7 @@ def _art_critique(args: argparse.Namespace) -> int:
 
 
 def _art_gen(args: argparse.Namespace) -> int:
-    """Generate one image from a saved prompt via ``OpenAIClient.call_tti`` (paid, --yes).
+    """Generate one image from a saved prompt via ``OpenAIClient.call_tti`` (real call).
 
     Reads the prompt from ``design/art-prompts/<name>.txt`` (made by ``bgs art prompt``)
     or a direct ``--prompt``; writes the PNG to ``design/art-raw/<name>.png``.
@@ -187,14 +186,12 @@ def _art_gen(args: argparse.Namespace) -> int:
     pkg = load_package(Path(args.dir or ".").resolve())
     name = getattr(args, "as", None)
     if not name:
-        raise UsageError("bgs art gen <dir> --as <prompt-name> [--prompt \"...\"] --yes")
+        raise UsageError("bgs art gen <dir> --as <prompt-name> [--prompt \"...\"]")
     prompt_file = pkg.path("design", "art-prompts", f"{name}.txt")
     prompt = (getattr(args, "prompt", None) or
               (prompt_file.read_text().strip() if prompt_file.is_file() else "")).strip()
     if not prompt:
         raise UsageError(f"no prompt for {name!r}: build it with `bgs art prompt <dir> {name}` first")
-    if not getattr(args, "yes", False):
-        raise UsageError("image generation is a paid call: rerun with --yes")
     key = getattr(args, "key", None) or os.environ.get("OPENAI_API_KEY")
     model = getattr(args, "model", None) or getattr(args, "im", None)
     if not key:
@@ -219,25 +216,66 @@ def _art_gen(args: argparse.Namespace) -> int:
 
 
 def _art_make(args: argparse.Namespace) -> int:
-    """``bgs art make <dir> <kind>`` — image/cutout go through OpenAIClient (paid, --yes).
+    """``bgs art make <dir> <kind>`` — route the kind to the right model client.
 
-    ``image``/``cutout`` use ``call_tti``; ``model``/``video``/``sound``/``voice``/
-    ``music`` still need the media toolchain or provider keys, so they stay gated.
+    ``video`` goes through ``SeedanceClient`` (image-to-video, real call);
+    ``image``/``cutout`` go through ``OpenAIClient.call_tti`` (real call);
+    ``model``/``sound``/``voice``/``music`` still need the media toolchain
+    and stay gated.
     """
+    kind = getattr(args, "kind", None)
+    if kind == "video":
+        return _art_make_video(args)
+    if kind in ("image", "cutout"):
+        return _art_make_image(args)
+    return _gated(args, f"make {kind}")
+
+
+def _art_make_video(args: argparse.Namespace) -> int:
+    """Image-to-video via ``SeedanceClient`` (``-sk/-sh/-sm`` globals; real call)."""
+    pkg = load_package(Path(args.dir or ".").resolve())
+    name = getattr(args, "as", None)
+    if not name or not re.fullmatch(r"[a-zA-Z0-9_-]+", name or ""):
+        raise UsageError("bgs art make <dir> video --as <slug> --prompt \"<motion>\" [--image first-frame] [--refs a,b]")
+    prompt = (getattr(args, "prompt", None) or "").strip()
+    if not prompt:
+        raise UsageError("bgs art make <dir> video --as <slug> --prompt \"<motion>\"")
+
+    from ..seedance import SeedanceAuthError, SeedanceError, create_client_from_args
+    try:
+        client = create_client_from_args(args)
+    except SeedanceAuthError as error:
+        raise UsageError(str(error))
+    refs = [r.strip() for r in (getattr(args, "refs", None) or "").split(",") if r.strip()]
+    out = pkg.path("game", "assets", "video", f"{name}.mp4")
+    try:
+        task_id = client.create_video_task(
+            prompt, duration=int(getattr(args, "seconds", None) or 8),
+            first_frame=getattr(args, "image", None), ref_images=refs,
+            model=getattr(args, "provider", None))
+        video_url = client.wait_video_task(task_id)
+        downloaded = client.download_video(video_url, str(out))
+    except SeedanceError as error:
+        print(f"bgs: {error}")
+        return EXIT_FAIL
+    finally:
+        client.close()
+    print(f"✓ {downloaded} ({int(getattr(args, 'seconds', None) or 8)}s, {getattr(args, 'seedance_model', 'seedance-2.0')})")
+    return EXIT_PASS
+
+
+def _art_make_image(args: argparse.Namespace) -> int:
+    """Cutout / image via ``OpenAIClient.call_tti`` (real call)."""
     import os
     kind = getattr(args, "kind", None)
-    if kind not in ("image", "cutout"):
-        return _gated(args, f"make {kind}")
     from ..openai import LLMError, OpenAIClient
     pkg = load_package(Path(args.dir or ".").resolve())
     name = getattr(args, "as", None)
     if not name:
-        raise UsageError(f"bgs art make <dir> {kind} --as <name> [--prompt \"...\"] --yes")
+        raise UsageError(f"bgs art make <dir> {kind} --as <name> [--prompt \"...\"]")
     prompt = (getattr(args, "prompt", None) or "").strip()
     if not prompt:
         raise UsageError(f"bgs art make {kind} needs --prompt \"...\" (or build it with `bgs art prompt` first)")
-    if not getattr(args, "yes", False):
-        raise UsageError("image generation is a paid call: rerun with --yes")
     key = getattr(args, "key", None) or os.environ.get("OPENAI_API_KEY")
     model = getattr(args, "model", None) or getattr(args, "im", None)
     if not key:
@@ -307,25 +345,23 @@ def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     p = sub.add_parser("tier", help="Show which art routes this machine can run"); p.add_argument("dir", nargs="?"); p.add_argument("--json", action="store_true"); p.set_defaults(action="tier")
     p = sub.add_parser("plan", help="Plan the assets for this game"); p.add_argument("dir", nargs="?"); p.add_argument("--json", action="store_true"); p.set_defaults(action="plan")
     p = sub.add_parser("studio", help="List offline assets"); p.add_argument("dir", nargs="?"); p.add_argument("--group"); p.add_argument("--json", action="store_true"); p.set_defaults(action="studio")
-    p = sub.add_parser("critique", help="Model review of selected frames via OpenAIClient (paid, --yes)")
+    p = sub.add_parser("critique", help="Model review of selected frames via OpenAIClient (real call)")
     p.add_argument("dir", nargs="?")
     p.add_argument("--image", action="append", help="a game frame PNG (repeatable)")
     p.add_argument("--prompt")
-    p.add_argument("--yes", action="store_true", help="confirm the paid model call")
     p.add_argument("--json", action="store_true")
     p.set_defaults(action="critique")
-    p = sub.add_parser("gen", help="Generate one image from a saved prompt via OpenAIClient (paid, --yes)")
+    p = sub.add_parser("gen", help="Generate one image from a saved prompt via OpenAIClient (real call)")
     p.add_argument("dir")
     p.add_argument("--as", dest="as", help="prompt name (design/art-prompts/<name>.txt)")
     p.add_argument("--prompt")
     p.add_argument("--provider")
-    p.add_argument("--yes", action="store_true", help="confirm the paid model call")
     p.add_argument("--json", action="store_true")
     p.set_defaults(action="gen")
-    p = sub.add_parser("make", help="Make a local image/cutout via OpenAIClient; other kinds gated")
+    p = sub.add_parser("make", help="video→SeedanceClient; image/cutout→OpenAIClient; other kinds gated")
     p.add_argument("dir"); p.add_argument("kind", nargs="?", default="image")
     p.add_argument("--as", dest="as"); p.add_argument("--prompt"); p.add_argument("--provider")
-    p.add_argument("--image"); p.add_argument("--yes", action="store_true")
+    p.add_argument("--image"); p.add_argument("--refs"); p.add_argument("--seconds")
     p.add_argument("--json", action="store_true")
     p.set_defaults(action="make")
     for name in ("add", "search", "use", "family", "process", "assemble"):

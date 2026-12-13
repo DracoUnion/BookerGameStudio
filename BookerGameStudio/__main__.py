@@ -61,6 +61,25 @@ def _add_global_llm_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("-D", "--debug", action="store_true", help="debug mode")
 
 
+def _add_global_seedance_args(parser: argparse.ArgumentParser) -> None:
+    """Global Seedance arguments, aligned with BookerAutoVideo's ``__main__``.
+
+    Feed ``seedance.create_client_from_args`` for the image-to-video calls.
+    ``--poll-timeout`` backs ``args.poll_timeout``.
+    """
+    seed_key = os.environ.get("SEEDANCE_API_KEY")
+    seed_url = os.environ.get("SEEDANCE_BASE_URL")
+    seed_model = os.environ.get("SEEDANCE_MODEL", "")
+    parser.add_argument("-sk", "--seedance-key", default=seed_key,
+                        help="Seedance API Key (env SEEDANCE_API_KEY)")
+    parser.add_argument("-sh", "--seedance-host", default=seed_url,
+                        help="Seedance Base URL (env SEEDANCE_BASE_URL)")
+    parser.add_argument("-sm", "--seedance-model", default=seed_model,
+                        help="image-to-video model name (env SEEDANCE_MODEL)")
+    parser.add_argument("--poll-timeout", type=int, default=600,
+                        help="Seedance polling total timeout (seconds)")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="bgs",
@@ -69,6 +88,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     _add_global_llm_args(parser)
+    _add_global_seedance_args(parser)
     subparsers = parser.add_subparsers(dest="command")
     register_all(subparsers)
     help_parser = subparsers.add_parser("help", help="Show commands and usage.")
