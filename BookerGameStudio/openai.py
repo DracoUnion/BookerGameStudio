@@ -1,37 +1,30 @@
 """OpenAIClient — LLM client layer, ported from ``BookerMarkdownTool/openai.py``.
 
-Faithful to the reference's public API — ``call_llm``, ``call_llm_retry``,
-``ask_chatgpt_retry``, ``call_vlm_retry``, ``call_llm_with_toolcall_retry``,
-the tool-parameter schema helpers and ``dispatch_tools`` — so that every LLM
-call site in this CLI routes through ``OpenAIClient``'s functions.
+Drives the ``openai`` SDK directly (chat / vision / text-to-image / image-edit /
+tool loop). Every LLM call site in this CLI routes through ``OpenAIClient``'s
+functions. The public method surface matches the reference so call sites are
+unchanged; ``from_args`` reads the same fields, which are supplied by the
+global LLM arguments on the top-level parser.
 
-Two deliberate adaptations from the reference, both documented:
-
-* The transport is **standard-library ``urllib``** (OpenAI-compatible REST)
-  instead of the ``openai`` SDK, so the package stays dependency-free. Set the
-  endpoint with the global ``-H/--host`` and ``-k/--key``; requests are
-  non-streaming (the ``stream`` flag is accepted for API parity but a single
-  completion request is made).
-* The tool-call loop omits ``ctx_compact`` context-compaction (a no-op here).
-
-``from_args`` reads the same fields the reference does, so the global LLM
-arguments on the top-level parser line up with BookerMarkdownTool.
+Testability: the SDK instance is built through the module-level
+:func:`build_openai_client` factory (patchable); the default constructs a real
+``openai.OpenAI`` client.
 """
 
 from __future__ import annotations
 
 import base64
+import copy
 import json
 import re
-import urllib.error
+import traceback
 import urllib.request
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional
+
+import openai
 
 #: Default OpenAI-compatible endpoint when ``-H/--host`` is not given.
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
-
-#: Request body caps and repetition guards (from the reference).
-_BODY_LIMIT = 128_000_000
 NO_THINK_EXTRA_BODY = {
     "reasoning_effort": "none",
     "chat_template_kwargs": {
@@ -42,7 +35,17 @@ NO_THINK_EXTRA_BODY = {
 
 
 class LLMError(Exception):
-    """A model request failed (auth, quota, shape, transport, size)."""
+    """A model request failed after retries (auth, quota, shape, transport)."""
+
+
+def build_openai_client(api_key, base_url, user_agent, timeout):
+    """Build the SDK client. Patchable in tests; default is a real openai.OpenAI."""
+    return openai.OpenAI(
+        base_url=base_url,
+        api_key=api_key,
+        default_headers={"User-Agent": user_agent},
+        timeout=timeout,
+    )
 
 
 def get_msgs_text(msgs: List[dict]) -> str:
@@ -87,38 +90,19 @@ def dispatch_tools(tool_dict: Dict[str, Callable], name: str, args: Dict[str, An
     except KeyboardInterrupt:
         raise
     except Exception:
-        import traceback
         return None, traceback.format_exc()
-
-
-def _post_json(url: str, payload: dict, *, headers: Dict[str, str], timeout: float):
-    """POST *payload* as JSON; return ``(status, body_bytes)``. Never raises on 4xx/5xx."""
-    data = json.dumps(payload).encode("utf-8")
-    if len(data) > _BODY_LIMIT:
-        raise LLMError(f"request exceeds {_BODY_LIMIT // 1000000} MB")
-    req = urllib.request.Request(url, data=data, method="POST")
-    req.add_header("Content-Type", "application/json")
-    for key, value in headers.items():
-        req.add_header(key, value)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.status, resp.read()
-    except urllib.error.HTTPError as error:
-        return error.code, error.read()
-    except urllib.error.URLError as error:
-        raise LLMError(f"connection failed or timed out ({error.reason})") from error
 
 
 class OpenAIClient:
     """OpenAI-compatible client: chat / vision / text-to-image / tool loop.
 
-    A stdlib port of ``BookerMarkdownTool.openai.OpenAIClient`` with the same
-    public method surface, so LLM call sites are unchanged in shape.
+    A port of ``BookerMarkdownTool.openai.OpenAIClient`` using the ``openai``
+    SDK, with the same public method surface.
     """
 
     def __init__(self, api_key=None, base_url=None,
                  user_agent="claude-cli/2.1.41 (external, cli)",
-                 stream=False, timeout=120.0, rpre="", no_think=False) -> None:
+                 stream=False, timeout=None, rpre="", no_think=False) -> None:
         self.api_key = api_key
         self.base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
         self.user_agent = user_agent
@@ -130,22 +114,27 @@ class OpenAIClient:
     @classmethod
     def from_args(cls, args) -> "OpenAIClient":
         """Build a client from the global CLI arguments (same fields as the reference)."""
+        try:
+            timeout = openai.Timeout(
+                read=getattr(args, "read_timeout", 120),
+                connect=getattr(args, "conn_timeout", 60),
+                write=None, pool=None,
+            )
+        except Exception:
+            timeout = getattr(args, "read_timeout", 120)
         return cls(
             api_key=getattr(args, "key", None),
             base_url=getattr(args, "host", None),
             user_agent=getattr(args, "user_agent", "claude-cli/2.1.41 (external, cli)"),
             stream=not getattr(args, "no_stream", False),
-            timeout=getattr(args, "read_timeout", 120),
+            timeout=timeout,
             rpre=getattr(args, "repetition_regex", ""),
             no_think=getattr(args, "no_think", False),
         )
 
     # ── helpers ────────────────────────────────────────────
-    def _headers(self) -> Dict[str, str]:
-        h = {"User-Agent": self.user_agent}
-        if self.api_key:
-            h["Authorization"] = f"Bearer {self.api_key}"
-        return h
+    def _build_client(self):
+        return build_openai_client(self.api_key, self.base_url, self.user_agent, self.timeout)
 
     def check_model_repetition(self, text: str) -> None:
         if self.rpre and re.search(self.rpre, text):
@@ -168,32 +157,22 @@ class OpenAIClient:
             msgs = [{"role": "user", "content": msgs}]
         msgs = repl_ins_token(msgs)
         extra_body = self._build_extra_body(extra_body)
-        payload = {
-            "model": model_name,
-            "messages": msgs,
-            "temperature": temp,
-            "top_p": top_p,
-            "frequency_penalty": frequency_penalty,
-            "presence_penalty": presence_penalty,
-            "max_tokens": max_tokens,
-            "stream": False,
-        }
-        if extra_body:
-            payload["extra_body"] = extra_body
-        status, body = _post_json(
-            self.base_url + "/chat/completions", payload,
-            headers=self._headers(), timeout=self.timeout)
-        if status != 200:
-            raise LLMError(f"completion failed (HTTP {status}): "
-                           f"{body[:300].decode('utf-8', 'replace')}")
-        data = json.loads(body.decode("utf-8"))
-        choice = (data.get("choices") or [{}])[0]
-        ans = (choice.get("message") or {}).get("content")
+        sdk = self._build_client()
+        res = sdk.chat.completions.create(
+            messages=msgs, model=model_name,
+            temperature=temp, top_p=top_p,
+            frequency_penalty=frequency_penalty, presence_penalty=presence_penalty,
+            max_tokens=max_tokens, extra_body=extra_body or None,
+            stream=self.stream)
+        if self.stream:
+            ans, _rc = self.collect_stream_content(res)
+        else:
+            ans = res.choices[0].message.content
+            self.check_model_repetition(ans or "")
         if not ans:
-            raise LLMError(f"empty reply: {data}")
+            raise LLMError(f"empty reply: {res}")
         ans = re.sub(r"</([\w\-\.]+)/>", r"<|\1|>", ans)
         ans = re.sub(r" thinking[\s\S]+? response", "", ans)
-        self.check_model_repetition(ans)
         return ans.strip()
 
     def call_llm_retry(self, msgs, model_name, *, retry=10, temp=None, top_p=None,
@@ -213,11 +192,11 @@ class OpenAIClient:
             except Exception as ex:
                 last = ex
                 if i == retry - 1:
-                    raise
-        raise last if last is not None else LLMError("completion failed")
+                    raise LLMError(f"model call failed after {retry} retries: {ex}") from ex
+        raise LLMError(f"model call failed after {retry} retries: {last}")
 
     def ask_chatgpt_retry(self, ques, model_name, args, parse_output=None):
-        """Convenience: one text question using the global sampling args."""
+        """One text question using the global sampling args (``-tm``, ``-r`` …)."""
         return self.call_llm_retry(
             ques, model_name, retry=args.retry, temp=args.temp,
             top_p=getattr(args, "top_p", None),
@@ -237,19 +216,13 @@ class OpenAIClient:
         for raw in imgs:
             content.append({"type": "image_url",
                            "image_url": {"url": "data:image/png;base64," + base64.b64encode(raw).decode()}})
-        msgs = [{"role": "user", "content": content}]
-        return self.call_llm_retry(
-            msgs, model_name, retry=args.retry, temp=args.temp,
-            top_p=getattr(args, "top_p", None),
-            frequency_penalty=getattr(args, "frequency_penalty", None),
-            presence_penalty=getattr(args, "presence_penalty", None),
-            max_tokens=getattr(args, "max_tokens", None),
-            extra_body=getattr(args, "extra_body", None), parse_output=parse_output)
+        return self.ask_chatgpt_retry(
+            [{"role": "user", "content": content}], model_name, args, parse_output)
 
     # ── tool-call loop (pattern b) ─────────────────────────
     def call_llm_with_toolcall_retry(self, msgs, model_name, tool_defs, tool_dict, *,
-                                     tool_finish_name="", retry=10, temp=None,
-                                     top_p=None, frequency_penalty=None,
+                                     tool_finish_name="", history_fname="", retry=10,
+                                     temp=None, top_p=None, frequency_penalty=None,
                                      presence_penalty=None, max_tokens=None,
                                      extra_body=None, parse_output=None):
         """Open-ended tool loop: call tools until ``tool_finish_name`` fires."""
@@ -257,65 +230,117 @@ class OpenAIClient:
             msgs = [{"role": "user", "content": msgs}]
         msgs = repl_ins_token(msgs)
         extra_body = self._build_extra_body(extra_body)
+        sdk = self._build_client()
         nudge = 0
         ans = ""
         while True:
-            payload = {"model": model_name, "messages": msgs, "temperature": temp,
-                      "top_p": top_p, "max_tokens": max_tokens, "stream": False,
-                      "tools": tool_defs, "tool_choice": "auto"}
-            if extra_body:
-                payload["extra_body"] = extra_body
-            status, body = _post_json(self.base_url + "/chat/completions", payload,
-                                      headers=self._headers(), timeout=self.timeout)
-            if status != 200:
-                raise LLMError(f"tool-call completion failed (HTTP {status})")
-            data = json.loads(body.decode("utf-8"))
-            msg = (data.get("choices") or [{}])[0].get("message") or {}
-            tool_calls = msg.get("tool_calls") or []
-            ans = msg.get("content") or ""
-            msgs.append({"role": "assistant", "content": ans, "tool_calls": tool_calls})
-            if not tool_calls:
+            last: Optional[Exception] = None
+            for i in range(max(1, retry)):
+                try:
+                    res = sdk.chat.completions.create(
+                        messages=msgs, model=model_name, temperature=temp, top_p=top_p,
+                        frequency_penalty=frequency_penalty, presence_penalty=presence_penalty,
+                        max_tokens=max_tokens, extra_body=extra_body or None,
+                        stream=self.stream, tools=tool_defs, tool_choice="auto")
+                    if self.stream:
+                        toolcalls, ans, _rc = self.collect_stream_toolcalls(res)
+                    else:
+                        res_msg = res.choices[0].message
+                        toolcalls, ans = res_msg.tool_calls, res_msg.content
+                    break
+                except KeyboardInterrupt:
+                    raise
+                except Exception as ex:
+                    last = ex
+                    if i == retry - 1:
+                        raise LLMError(f"tool-call completion failed after {retry} retries: {ex}") from ex
+            msgs.append({"role": "assistant", "content": ans or "",
+                         "tool_calls": [tc.model_dump() for tc in toolcalls]})
+            if not toolcalls:
                 if not tool_finish_name:
                     break
                 msgs.append({"role": "user", "content":
-                             f"你已给出回复，但尚未调用 `{tool_finish_name}`；若完成请调用它结束。"})
+                            f"你已给出回复，但尚未调用 `{tool_finish_name}`；若完成请调用它结束。"})
                 if nudge >= 5:
                     break
                 nudge += 1
                 continue
             nudge = 0
             finished = False
-            for tc in tool_calls:
-                fn = tc["function"]
-                if fn["name"] == tool_finish_name:
+            for tc in toolcalls:
+                if tc.function.name == tool_finish_name:
                     finished = True
                     break
-                res, err = dispatch_tools(tool_dict, fn["name"],
-                                           json.loads(fn.get("arguments") or "{}"))
-                msgs.append({"role": "tool", "tool_call_id": tc.get("id", ""),
-                             "content": (err if err else json.dumps(res, ensure_ascii=False))[:50_000]})
+                res_val, err = dispatch_tools(tool_dict, tc.function.name,
+                                               json.loads(tc.function.arguments or "{}"))
+                msgs.append({"role": "tool", "tool_call_id": tc.id,
+                             "content": (err if err else json.dumps(res_val, ensure_ascii=False))[:50_000]})
             if finished:
                 break
-        ans = re.sub(r" thinking[\s\S]+? response", "", ans)
+        ans = re.sub(r" thinking[\s\S]+? response", "", ans or "")
         return parse_output(ans) if parse_output else ans
 
+    # ── streaming ──────────────────────────────────────────
+    def collect_stream_content(self, resp: Iterable):
+        content: List[str] = []
+        rc: List[str] = []
+        for chunk in resp:
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if delta.content:
+                content.append(delta.content)
+                self.check_model_repetition("".join(content))
+            delta_rc = getattr(delta, "reasoning_content", "")
+            if delta_rc:
+                rc.append(delta_rc)
+        return "".join(content), "".join(rc)
+
+    def collect_stream_toolcalls(self, resp: Iterable):
+        tool_calls: Dict[int, Any] = {}
+        content: List[str] = []
+        rc: List[str] = []
+        for chunk in resp:
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if delta.content:
+                content.append(delta.content)
+            delta_rc = getattr(delta, "reasoning_content", "")
+            if delta_rc:
+                rc.append(delta_rc)
+            for delta_tc in (delta.tool_calls or []):
+                idx = delta_tc.index
+                if idx not in tool_calls:
+                    tc = copy.deepcopy(delta_tc)
+                    tc.id, tc.function.name, tc.function.arguments = None, "", ""
+                    tool_calls[idx] = tc
+                tc = tool_calls[idx]
+                if delta_tc.id:
+                    tc.id = delta_tc.id
+                if delta_tc.function.name:
+                    tc.function.name += delta_tc.function.name
+                if delta_tc.function.arguments:
+                    tc.function.arguments += delta_tc.function.arguments
+        return list(tool_calls.values()), "".join(content), "".join(rc)
+
     # ── text-to-image / image-to-image ─────────────────────
-    def call_tti(self, text: str, model_name: str, size: str = "1024x1024") -> bytes:
-        payload = {"model": model_name, "prompt": text, "size": size, "n": 1}
-        status, body = _post_json(self.base_url + "/images/generations", payload,
-                                  headers=self._headers(), timeout=self.timeout)
-        if status != 200:
-            raise LLMError(f"image generation failed (HTTP {status})")
-        data = json.loads(body.decode("utf-8"))
-        item = (data.get("data") or [{}])[0]
-        if item.get("b64_json"):
-            return base64.b64decode(item["b64_json"])
-        if item.get("url"):
-            return urllib.request.urlopen(item["url"], timeout=self.timeout).read()
+    def _save_img_data(self, img_data) -> bytes:
+        if getattr(img_data, "b64_json", None):
+            return base64.b64decode(img_data.b64_json)
+        if getattr(img_data, "url", None):
+            return urllib.request.urlopen(img_data.url, timeout=60).read()
         raise LLMError("image API returned no data")
 
+    def call_tti(self, text: str, model_name: str, size: str = "1024x1024") -> bytes:
+        """Text-to-image: return the PNG bytes from ``images.generate``."""
+        sdk = self._build_client()
+        data = sdk.images.generate(model=model_name, prompt=text, size=size,
+                                   response_format="b64_json", n=1).data[0]
+        return self._save_img_data(data)
+
     def call_tti_retry(self, text: str, model_name: str, size: str = "1024x1024",
-                      retry=10, nothrow=True) -> Optional[bytes]:
+                       retry=10, nothrow=True) -> Optional[bytes]:
         for i in range(max(1, retry)):
             try:
                 return self.call_tti(text, model_name, size)
@@ -323,7 +348,30 @@ class OpenAIClient:
                 raise
             except Exception as ex:
                 if i == retry - 1 and not nothrow:
-                    raise
+                    raise LLMError(f"text-to-image failed after {retry} retries: {ex}") from ex
+        return None
+
+    def call_iti(self, text: str, model_name: str, ref_imgs: List[bytes],
+                 size: str = "1024x1024") -> bytes:
+        """Image-to-image: re-render with one or more reference images (``images.edit``)."""
+        if not ref_imgs:
+            raise LLMError("image-to-image needs at least one reference image")
+        sdk = self._build_client()
+        data = sdk.images.edit(model=model_name, image=ref_imgs, prompt=text,
+                               size=size, response_format="b64_json", n=1).data[0]
+        return self._save_img_data(data)
+
+    def call_iti_retry(self, text: str, model_name: str, ref_imgs: List[bytes],
+                       size: str = "1024x1024", retry=10, nothrow=True) -> Optional[bytes]:
+        for i in range(max(1, retry)):
+            try:
+                return self.call_iti(text, model_name, ref_imgs, size)
+            except KeyboardInterrupt:
+                raise
+            except Exception as ex:
+                if i == retry - 1 and not nothrow:
+                    raise LLMError(f"image-to-image failed after {retry} retries: {ex}") from ex
+        return None
 
 
 # ── tool-parameter schema helpers (from the reference, pydantic-free) ──────
@@ -342,7 +390,7 @@ def params_schema(required: List[str] = (), **props) -> Dict[str, Any]:
 
 
 def model_schema(model, desc: str) -> Dict[str, Any]:
-    """Object schema from a dict of fields (pydantic models would use ``.schema()``)."""
+    """Object schema from a dict of fields (a pydantic model would use ``.model_json_schema()``)."""
     props = {k: base_schema("string", f"{k} field") for k in (model or {})}
     return {**params_schema(**props), "description": desc}
 

@@ -12,8 +12,10 @@ license = { text = "MIT" }
 authors = [{ name = "wizardforcel" }]
 keywords = ["game-anything", "cli", "agent", "harness"]
 
-# Pure standard library — no runtime dependencies are required.
-dependencies = []
+# The LLM client layer (openai.py) uses the official `openai` SDK for the
+# model commands; subcommands import it lazily so non-LLM commands still run
+# without it installed.
+dependencies = ["openai>=1.30"]
 
 [project.optional-dependencies]
 test = ["pytest>=7"]

@@ -1,3 +1,8 @@
-# BookerGameStudio has zero runtime dependencies (standard library only).
+# Runtime dependencies
+# The LLM client layer (BookerGameStudio/openai.py) drives the official `openai`
+# SDK for chat / vision / image generation; model commands import it lazily so
+# non-LLM commands still run without it.
+openai>=1.30
+
 # Development / test extras:
 pytest>=7

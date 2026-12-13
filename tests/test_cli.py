@@ -18,6 +18,61 @@ from BookerGameStudio import openai as bgs_openai
 from BookerGameStudio.__main__ import main
 
 
+class _Fn:
+    def __init__(self, name, args):
+        self.name, self.arguments = name, args
+
+
+class _TC:
+    def __init__(self, tc_id, name, args="{}"):
+        self.id, self.function, self.type = tc_id, _Fn(name, args), "function"
+
+    def model_dump(self):
+        return {"id": self.id, "type": "function",
+                "function": {"name": self.function.name, "arguments": self.function.arguments}}
+
+
+class _Msg:
+    def __init__(self, content, tcs):
+        self.content, self.tool_calls, self.reasoning_content = content, tcs, ""
+
+
+def _resp(content, tcs):
+    return type("R", (), {"choices": [type("C", (), {"message": _Msg(content, tcs)})()]})()
+
+
+def _img_resp(b64):
+    return type("R", (), {"data": [type("D", (), {"b64_json": b64, "url": None})()]})()
+
+
+def _patch_sdk(monkeypatch, *, content="hello", tool_calls=None,
+               image_b64=b""):
+    """Patch build_openai_client to return a fake openai.OpenAI with the given responses.
+
+    ``image_b64`` defaults to the valid base64 of b"PNGDATA" (the SDK path
+    base64-decodes ``b64_json``)."""
+    image_b64 = base64.b64encode(b"PNGDATA") if not image_b64 else image_b64
+    tcs = [_TC("1", n, a) for (n, a) in (tool_calls or [])]
+
+    class _Completions:
+        def create(self, **kw):
+            return _resp(content, tcs)
+
+    class _Images:
+        def generate(self, **kw):
+            return _img_resp(image_b64)
+
+        def edit(self, **kw):
+            return self.generate(**kw)
+
+    class _Chat:
+        completions = _Completions()
+
+    fake = type("FakeOpenAI", (), {"chat": _Chat(), "images": _Images()})()
+    monkeypatch.setattr(bgs_openai, "build_openai_client", lambda *a, **k: fake)
+    return fake
+
+
 def _valid_png(tmp_path: Path, name: str = "frame.png") -> Path:
     """Craft a minimal, validator-acceptable 16x16 PNG."""
     sig = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
@@ -32,35 +87,27 @@ def _valid_png(tmp_path: Path, name: str = "frame.png") -> Path:
 
 
 def test_openai_call_llm_retry(monkeypatch) -> None:
-    client = bgs_openai.OpenAIClient(api_key="k", base_url="https://api.test/v1")
-    calls: list[str] = []
-
-    def fake_post(url, payload, *, headers, timeout):
-        calls.append(url)
-        return 200, json.dumps({"choices": [{"message": {"content": "hello"}}]}).encode()
-
-    monkeypatch.setattr(bgs_openai, "_post_json", fake_post)
+    _patch_sdk(monkeypatch, content="hello")
+    client = bgs_openai.OpenAIClient(api_key="k", base_url="https://api.test/v1", stream=False)
     assert client.call_llm_retry("hi", "gpt-4", retry=2) == "hello"
-    assert calls and calls[0] == "https://api.test/v1/chat/completions"
 
 
 def test_openai_tool_loop(monkeypatch) -> None:
     from argparse import Namespace
 
-    client = bgs_openai.OpenAIClient(api_key="k", base_url="https://api.test/v1")
-    seq = iter([
-        {"choices": [{"message": {"content": "", "tool_calls": [
-            {"id": "1", "function": {"name": "tool_finish", "arguments": "{}"}}]}}]},
-    ])
-    def fake_post(url, payload, *, headers, timeout):
-        return 200, json.dumps(next(seq)).encode()
-    monkeypatch.setattr(bgs_openai, "_post_json", fake_post)
+    _patch_sdk(monkeypatch, content="", tool_calls=[("tool_finish", "{}")])
+    client = bgs_openai.OpenAIClient(api_key="k", base_url="https://api.test/v1", stream=False)
     tools = bgs_openai.ToolsMixin()
-    args = Namespace(retry=3)
     out = client.call_llm_with_toolcall_retry(
         "go", "gpt-4", tools.get_tool_defs(), tools.get_tool_dict(),
         tool_finish_name="tool_finish", retry=3)
     assert isinstance(out, str)
+
+
+def test_openai_call_tti(monkeypatch) -> None:
+    _patch_sdk(monkeypatch)
+    client = bgs_openai.OpenAIClient(api_key="k", base_url="https://api.test/v1", stream=False)
+    assert client.call_tti("a blue cube", "gpt-image-1", "1024x1024") == b"PNGDATA"
 
 
 def test_art_critique_cli_no_key(tmp_path, monkeypatch) -> None:
@@ -84,17 +131,32 @@ def test_art_critique_ok(tmp_path, monkeypatch) -> None:
     pkg_dir = tmp_path / "g"
     run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
     frame = _valid_png(tmp_path)
-
-    def fake_post(url, payload, *, headers, timeout):
-        content = payload["messages"][0]["content"]
-        assert any(c.get("type") == "image_url" for c in content)
-        return 200, json.dumps(
-            {"choices": [{"message": {"content": "tighten the lighting"}}]}).encode()
-
-    monkeypatch.setattr(bgs_openai, "_post_json", fake_post)
-    code, out = run(["-k", "KEY", "-vm", "vis-model", "art", "critique", str(pkg_dir),
+    _patch_sdk(monkeypatch, content="tighten the lighting")
+    code, out = run(["-ST", "-k", "KEY", "-vm", "vis-model", "art", "critique", str(pkg_dir),
                      "--image", str(frame), "--yes"])
     assert code == 0 and "tighten the lighting" in out
+
+
+def test_assets_gen_ok(tmp_path, monkeypatch) -> None:
+    pkg_dir = tmp_path / "g"
+    run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
+    _patch_sdk(monkeypatch)
+    code, out = run(["-ik", "KEY", "-im", "gpt-image-1", "assets", "gen", str(pkg_dir),
+                     "--prompt", "a blue cube", "--yes"])
+    assert code == 0 and "gpt-image-1" in out
+    assert (pkg_dir / "design" / "art-raw" / "generated.png").is_file()
+
+
+def test_art_gen_ok(tmp_path, monkeypatch) -> None:
+    pkg_dir = tmp_path / "g"
+    run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
+    (pkg_dir / "design" / "art-prompts").mkdir(parents=True)
+    (pkg_dir / "design" / "art-prompts" / "keyart.txt").write_text("hero shot\n")
+    _patch_sdk(monkeypatch)
+    code, out = run(["-k", "KEY", "-m", "gpt-image-1", "art", "gen", str(pkg_dir),
+                     "--as", "keyart", "--yes"])
+    assert code == 0 and "keyart.png" in out
+    assert (pkg_dir / "design" / "art-raw" / "keyart.png").is_file()
 
 
 

@@ -11,7 +11,7 @@
 
 > 命名说明：命令行工具名为 **`bgs`**（短名）与 **`game-studio`**（长别名），二者跑同一入口；包名为 `BookerGameStudio`；数据格式仍为 `ga.json`（与原版一致，未改名）。
 
-CLI **仅依赖 Python 标准库**。依赖原版运行时的命令——Playwright 浏览器、无头 RL 训练、付费媒体密钥——会被检测到并以结构化的 `NOT_RUN` 报告呈现，而非伪造结果，从而在不装 Node 的机器上依然诚实、可测试。
+非模型命令**仅依赖 Python 标准库**；模型命令（`art critique`、`assets gen`、`art gen`/`art make image`）经 `openai.py` 的 `OpenAIClient` 走 **`openai` SDK**（唯一运行时依赖，惰性导入，非模型命令无需安装）。依赖原版运行时的命令——Playwright 浏览器、无头 RL 训练——会被检测到并以结构化的 `NOT_RUN` 报告呈现，而非伪造结果，从而在不装 Node 的机器上依然诚实、可测试。
 
 ## 安装 / 运行
 
@@ -93,7 +93,7 @@ bgs doctor                    # 工作区 + 宿主可用性
 | `verify` — spec、assets、production、build；浏览器套件 → `NOT_RUN` | 浏览器驱动的套件 |
 | `spec-check` `build-id` `playtest-summary` `blind-pack/import` `trust` `content check` | `validate` `playtest` `checkpoint` `shots` `record` `judge` |
 | `registry check` `publish` `hub` `pack`（封面） | `pack --gif`、`showcase`、`mod *` |
-| `styles list/check/serve` | `assets gen/fetch/import`、`art gen/add/search/use/make/process` |
+| `styles list/check/serve`、`assets gen` / `art gen` / `art make image`（文生图，经 `OpenAIClient`，付费 + `--yes`） | `assets fetch/import`、`art add/search/use/process`、`art make model/video/sound/voice/music` |
 | `art critique` — 经 `OpenAIClient`（`openai.py`）真实调用视觉模型（`-vm/-m` + `-k`，付费，需 `--yes`） | `session … --run`（需编码代理宿主） |
 
 ## 目录结构
@@ -104,7 +104,7 @@ BookerGameStudio/
   __init__.py        # 包元信息 + HARNESS_DIR
   util.py            # 通用助手（I/O、哈希、模板、退出码）
   runtime.py         # 领域层（Package、serve、门控、宿主清单）
-  openai.py          # LLM 客户端层（标准库 urllib，移植自 BookerMarkdownTool）：OpenAIClient
+  openai.py          # LLM 客户端层（openai SDK，移植自 BookerMarkdownTool）：OpenAIClient
   command_meta.py    # 命令表 + help 渲染
   subcommands/       # 每个命令一个模块，各自暴露 reg_subparser
 tests/test_cli.py    # 进程内端到端测试

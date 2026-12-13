@@ -17,6 +17,7 @@ from ..util import (
     EXIT_PASS,
     UsageError,
     read_json_optional,
+    safe_mkdir,
 )
 
 #: Generation providers the original ships, keyed by the env var that configures them.
@@ -94,6 +95,42 @@ def _assets_providers(json_out: bool) -> int:
     return EXIT_PASS
 
 
+def _assets_gen(args: argparse.Namespace) -> int:
+    """Generate one image via ``OpenAIClient.call_tti`` (paid, opt-in with ``--yes``)."""
+    import os
+    from ..openai import LLMError, OpenAIClient
+    prompt = (getattr(args, "prompt", None) or "").strip()
+    if not prompt:
+        raise UsageError('bgs assets gen <dir> --prompt "..." [--out p] [--size 1024x1024] --yes')
+    if not getattr(args, "yes", False):
+        raise UsageError("image generation is a paid call: rerun with --yes")
+    key = getattr(args, "tti_key", None) or getattr(args, "key", None) or os.environ.get("OPENAI_API_KEY")
+    host = getattr(args, "tti_host", None) or getattr(args, "host", None)
+    model = getattr(args, "im", None) or getattr(args, "tti_model", None) or getattr(args, "model", None)
+    if not key:
+        raise UsageError("set -ik/--tti-key (or -k/--key / OPENAI_API_KEY) to generate")
+    if not model:
+        raise UsageError("set -im/--tti-model (or -m/--model) for the image model")
+
+    client = OpenAIClient(api_key=key, base_url=host, stream=False)
+    out = Path(getattr(args, "out", None) or
+               Path(getattr(args, "target", None) or ".").resolve() / "design" / "art-raw" / "generated.png")
+    size = getattr(args, "size", None) or "1024x1024"
+    try:
+        blob = client.call_tti_retry(prompt, model, size, nothrow=False)
+    except LLMError as error:
+        print(f"bgs: {error}")
+        return EXIT_FAIL
+    if blob is None:
+        print("bgs: image generation failed")
+        return EXIT_FAIL
+    safe_mkdir(out.parent)
+    out.write_bytes(blob)
+    print(json.dumps({"file": str(out), "model": model, "size": size, "bytes": len(blob)}, indent=2)
+          if getattr(args, "json", False) else f"✓ {out} ({len(blob)} bytes, {model})")
+    return EXIT_PASS
+
+
 def _gated(args: argparse.Namespace, action: str, note: str) -> int:
     from ..runtime import require_node
     gate = require_node()
@@ -115,7 +152,7 @@ def assets_hdl(args: argparse.Namespace) -> int:
     if action == "import":
         return _gated(args, "import", "converting media provenance needs ffmpeg / the media toolchain")
     if action == "gen":
-        return _gated(args, "gen", "generation is a paid call on the person's own key")
+        return _assets_gen(args)
     raise UsageError("bgs assets lines|fetch|import|check|gen|providers")
 
 
@@ -140,9 +177,11 @@ def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     p_imp.add_argument("--kind"); p_imp.add_argument("--license"); p_imp.add_argument("--author")
     p_imp.add_argument("--json", action="store_true")
     p_imp.set_defaults(action="import")
-    p_gen = sub.add_parser("gen", help="Generate one opted-in asset with a configured provider.")
+    p_gen = sub.add_parser("gen", help="Generate one opted-in image via OpenAIClient (paid, --yes).")
     p_gen.add_argument("target", nargs="?")
-    p_gen.add_argument("--provider"); p_gen.add_argument("--prompt"); p_gen.add_argument("--yes")
+    p_gen.add_argument("--provider"); p_gen.add_argument("--prompt")
+    p_gen.add_argument("--out"); p_gen.add_argument("--kind"); p_gen.add_argument("--size")
+    p_gen.add_argument("--yes", action="store_true")
     p_gen.add_argument("--json", action="store_true")
     p_gen.set_defaults(action="gen")
     p_prov = sub.add_parser("providers", help="List the generation providers.")
