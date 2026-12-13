@@ -33,7 +33,7 @@ from .util import (
 
 # -- static rosters pulled from the original harness -----------------------
 
-#: Engine names accepted by ``ga init --engine``. ``plain`` is the browser starter.
+#: Engine names accepted by ``bgs init --engine``. ``plain`` is the browser starter.
 ENGINES: list[str] = ["plain", "realtime", "scene", "3d", "diorama", "unity", "godot"]
 
 #: Genre template ids shipped in ``harness/kits/genre-templates``.
@@ -47,7 +47,7 @@ GENRE_TEMPLATES: list[str] = [
     "timing-arcade", "tower-defense", "traffic-3d", "truss-bridge",
 ]
 
-#: The six player-facing checks ``ga verify`` runs, grouped the way the CLI does.
+#: The six player-facing checks ``bgs verify`` runs, grouped the way the CLI does.
 VERIFY_GROUPS: dict[str, list[str]] = {
     "validate": ["launch", "render", "input", "determinism", "restart", "readability", "onboarding", "world"],
     "playtest": ["coreLoop", "outcome", "groundTruth", "difficulty", "dominance"],
@@ -69,14 +69,14 @@ HOSTS: list[dict[str, Any]] = [
     {"id": "nanobot", "name": "nanobot", "cli": ["nanobot"], "review": False, "model": False},
 ]
 
-#: Studio roles a ``ga session <role>`` can prepare.
+#: Studio roles a ``bgs session <role>`` can prepare.
 STUDIO_ROLES: list[str] = [
     "designer", "narrative", "art", "audio", "interface", "build", "qa", "production",
 ]
 
 SESSION_HOSTS: list[str] = ["manual", "codex", "claude", "gemini", "agy", "deepseek"]
 
-#: The six checks, as (English, 简体中文, suites) tuples, shown by ``ga verify``.
+#: The six checks, as (English, 简体中文, suites) tuples, shown by ``bgs verify``.
 PLAYER_CHECKS: list[tuple[str, str, list[str]]] = [
     ("Opens and plays", "能打开能玩", ["launch", "render", "input", "determinism", "restart", "readability", "onboarding", "world"]),
     ("A newcomer knows what to do", "新手知道要做什么", ["ux", "notext"]),
@@ -269,7 +269,7 @@ def require_browser(manifest: dict[str, Any] | None = None) -> dict[str, Any]:
 
 
 def require_agents() -> dict[str, Any]:
-    """The RL / agent-environment gate (``ga env``/``arena``/``window``)."""
+    """The RL / agent-environment gate (``bgs env``/``arena``/``window``)."""
     return require_node()
 
 

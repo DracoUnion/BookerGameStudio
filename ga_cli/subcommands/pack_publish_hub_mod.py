@@ -27,7 +27,7 @@ from .registry import check_registry
 
 def pack_hdl(args: argparse.Namespace) -> int:
     if not args.dir:
-        raise UsageError("ga pack <dir> [--gif <steps>] [--registry-cover]")
+        raise UsageError("bgs pack <dir> [--gif <steps>] [--registry-cover]")
     pkg = load_package(Path(args.dir).resolve())
     store = safe_mkdir(pkg.root / "store")
     if not args.skip_covers:
@@ -50,7 +50,7 @@ def pack_hdl(args: argparse.Namespace) -> int:
 
 def publish_hdl(args: argparse.Namespace) -> int:
     if not args.dir:
-        raise UsageError("ga publish <dir> [--registry <file>] [--preview] [--level auto|reviewed]")
+        raise UsageError("bgs publish <dir> [--registry <file>] [--preview] [--level auto|reviewed]")
     pkg = load_package(Path(args.dir).resolve())
     m = pkg.manifest
     preview = bool(args.preview)
@@ -108,7 +108,7 @@ def mod_hdl(args: argparse.Namespace) -> int:
     action = args.action
     gate = require_browser()
     print(json.dumps(gate_report(gate, f"mod {action}",
-                                 detail=f"ga mod {action} needs the Node build + zip/unzip toolchain"), indent=2))
+                                 detail=f"bgs mod {action} needs the Node build + zip/unzip toolchain"), indent=2))
     return EXIT_FAIL
 
 

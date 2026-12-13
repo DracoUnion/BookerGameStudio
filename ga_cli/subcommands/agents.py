@@ -27,14 +27,14 @@ _AGENT_CMDS = {
 def _gated(cmd: str, dir_arg: str | None, json_out: bool) -> int:
     gate = require_agents()
     report = gate_report(gate, cmd,
-                         detail=f"ga {cmd} needs Node.js and the headless game rules in the original harness")
+                         detail=f"bgs {cmd} needs Node.js and the headless game rules in the original harness")
     print(json.dumps(report, indent=2) if json_out else f"{cmd}: {report['summary']} ({report['details']['reason']})")
     return EXIT_FAIL
 
 
 def _runcard(args: argparse.Namespace) -> int:
     if not args.dir:
-        raise UsageError("ga runcard [dir] [--out <file>]")
+        raise UsageError("bgs runcard [dir] [--out <file>]")
     pkg = load_package(Path(args.dir).resolve())
     m = pkg.manifest
     card = {
@@ -43,7 +43,7 @@ def _runcard(args: argparse.Namespace) -> int:
         "environment": m.get("env", {}),
         "splits": m.get("env", {}).get("splits", []),
         "policies": list(getattr(args, "policies", None) or ["random", "greedy"]),
-        "note": "skeleton card: run ga arena in the Node harness to fill in results",
+        "note": "skeleton card: run bgs arena in the Node harness to fill in results",
     }
     out = Path(args.out or pkg.root / "env-card.md").resolve()
     write_json(out, card)

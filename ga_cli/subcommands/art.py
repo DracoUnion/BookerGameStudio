@@ -1,4 +1,4 @@
-"""``ga art <action>`` — the generated-art workflow.
+"""``bgs art <action>`` — the generated-art workflow.
 
 ``bible``, ``prompt``, ``tier`` and ``plan`` run in pure Python against the
 game's design records. The media actions (``gen``/``make``/``add``/``search``/
@@ -48,7 +48,7 @@ def _art_bible(args: argparse.Namespace) -> int:
         title = (pkg.manifest.get("title") or pkg.manifest.get("id"))
         write_json(bible_path, {**_BIBLE_TEMPLATE, "title": title,
                                  "about": pkg.manifest.get("knowledgeGoal", "")})
-        print(f"wrote {bible_path.name}: fill every field, then run ga art bible again")
+        print(f"wrote {bible_path.name}: fill every field, then run bgs art bible again")
         return EXIT_FAIL
     bible = json.loads(bible_path.read_text())
     problems = [f"empty field {k}" for k in ("title", "look") if not str(bible.get(k, "")).strip()]
@@ -134,11 +134,11 @@ _DEFAULT_CRITIQUE_PROMPT = (
 def _art_critique(args: argparse.Namespace) -> int:
     """Run a real MiniMax M4 review of the game's frames (opted-in paid call)."""
     if args.provider != "minimax-m4":
-        raise UsageError('ga art critique <dir> --provider minimax-m4 --image <shot.png> [--prompt "<question>"] --yes')
+        raise UsageError('bgs art critique <dir> --provider minimax-m4 --image <shot.png> [--prompt "<question>"] --yes')
     images = list(getattr(args, "image", None) or [])
     prompt = (args.prompt or "").strip()
     if not images and not prompt:
-        raise UsageError('ga art critique <dir> --provider minimax-m4 --image <shot.png> [--prompt "<question>"] --yes')
+        raise UsageError('bgs art critique <dir> --provider minimax-m4 --image <shot.png> [--prompt "<question>"] --yes')
     from .. import llm
     try:
         result = llm.ask_minimax(prompt or _DEFAULT_CRITIQUE_PROMPT, images, yes=bool(getattr(args, "yes", False)))
@@ -180,7 +180,7 @@ def art_hdl(args: argparse.Namespace) -> int:
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
         "art", help="The generated-art workflow.",
-        description="ga art recipes|bible|prompt|gen|add|search|use|tier|plan|process|assemble|critique|studio")
+        description="bgs art recipes|bible|prompt|gen|add|search|use|tier|plan|process|assemble|critique|studio")
     sub = parser.add_subparsers(dest="action", required=True)
 
     sub.add_parser("recipes", help="List the generated-art recipes").set_defaults(action="recipes")

@@ -1,4 +1,4 @@
-"""``ga serve`` — serve a frozen playable build at a local loopback address."""
+"""``bgs serve`` — serve a frozen playable build at a local loopback address."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from ..util import EXIT_USAGE, UsageError, read_json_optional
 
 def serve_hdl(args: argparse.Namespace) -> int:
     if not args.dir:
-        raise UsageError("ga serve <dir> | ga serve --raw <dir>")
+        raise UsageError("bgs serve <dir> | bgs serve --raw <dir>")
 
     if args.raw:
         root = Path(args.dir).resolve()

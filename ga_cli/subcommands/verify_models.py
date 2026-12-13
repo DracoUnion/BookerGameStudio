@@ -1,4 +1,4 @@
-"""Result models for ``ga verify`` (pattern a: orchestrator + agent + models).
+"""Result models for ``bgs verify`` (pattern a: orchestrator + agent + models).
 
 The reference project models these with Pydantic; here they are plain
 dataclasses so the CLI stays standard-library only. The shapes match the
@@ -27,7 +27,7 @@ class SuiteResult:
 
 @dataclass
 class VerificationResult:
-    """The full ``ga verify`` report, written to ``qa/verification.json``."""
+    """The full ``bgs verify`` report, written to ``qa/verification.json``."""
     game: str
     game_version: str
     at: str

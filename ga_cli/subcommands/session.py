@@ -1,4 +1,4 @@
-"""``ga session <kind>`` — prepare or import an independent review (pattern b).
+"""``bgs session <kind>`` — prepare or import an independent review (pattern b).
 
 Preparing a session is pure Python: it writes the review prompt and a ticket
 into the game's ``qa/`` tree. Actually running the review (``--run``) needs a
@@ -53,7 +53,7 @@ def session_hdl(args: argparse.Namespace) -> int:
     kind = args.kind
     if kind in STUDIO_ROLES:
         if not args.dir:
-            raise UsageError(f"ga session {kind} <dir> --phase <phase>")
+            raise UsageError(f"bgs session {kind} <dir> --phase <phase>")
         return _prepare(args, f"role-{kind}", args.host or "manual", args.dir)
     if kind not in _SESSION_KINDS:
         raise UsageError(f"unknown session kind {kind!r}; use {', '.join(_SESSION_KINDS + STUDIO_ROLES)}")
@@ -63,7 +63,7 @@ def session_hdl(args: argparse.Namespace) -> int:
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
         "session", help="Prepare or import an independent review.",
-        description=f"ga session {'|'.join(_SESSION_KINDS + STUDIO_ROLES)} --host <id>")
+        description=f"bgs session {'|'.join(_SESSION_KINDS + STUDIO_ROLES)} --host <id>")
     parser.add_argument("kind", choices=_SESSION_KINDS + STUDIO_ROLES)
     parser.add_argument("dir", nargs="?", help="the game package directory")
     parser.add_argument("--host", default="manual")

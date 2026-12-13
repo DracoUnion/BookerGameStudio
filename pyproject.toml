@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ga-cli"
 version = "0.1.1"
-description = "ga — a Python port of the Game-Anything gate CLI (BookerGameStudio)."
+description = "bgs — a Python port of the Game-Anything gate CLI (BookerGameStudio)."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -19,7 +19,8 @@ dependencies = []
 test = ["pytest>=7"]
 
 [project.scripts]
-ga = "ga_cli.__main__:main"
+bgs = "ga_cli.__main__:main"
+game-studio = "ga_cli.__main__:main"
 
 [tool.setuptools]
 packages = [

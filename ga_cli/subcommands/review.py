@@ -139,7 +139,7 @@ def content_check(args: argparse.Namespace) -> int:
 def _simple(cmd: str, detail: str = ""):
     def hdl(args: argparse.Namespace) -> int:
         if not getattr(args, "dir", None):
-            raise UsageError(f"ga {cmd} <dir>")
+            raise UsageError(f"bgs {cmd} <dir>")
         return _gate(args, cmd, detail)
     return hdl
 
@@ -179,4 +179,4 @@ def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
         p.add_argument("extra", nargs="?", help="second positional (e.g. checkpoint target, replay file)")
         for flag in ("only", "json", "details", "opening", "art", "round", "seed", "outcome", "lang", "format", "out", "level", "preview", "target", "greybox"):
             p.add_argument(f"--{flag}")
-        p.set_defaults(func=_simple(cmd, f"ga {cmd} needs the package's browser"))
+        p.set_defaults(func=_simple(cmd, f"bgs {cmd} needs the package's browser"))

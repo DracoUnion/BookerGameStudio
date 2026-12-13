@@ -1,6 +1,6 @@
 """The command table and help rendering (port of ``command-meta.mjs``).
 
-Drives ``ga help`` / ``ga help --all`` and each subcommand's argparse epilog.
+Drives ``bgs help`` / ``bgs help --all`` and each subcommand's argparse epilog.
 """
 
 from __future__ import annotations
@@ -11,11 +11,11 @@ from .runtime import STUDIO_ROLES
 COMMANDS: dict[str, tuple[str, str, str, str]] = {
     "help": ("", "Show commands and usage.", "all", ""),
     "where": ("", "Print the installed harness directory.", "", ""),
-    "version": ("", "Print the ga version.", "", ""),
+    "version": ("", "Print the bgs version.", "", ""),
     "start": ('<dir> "<request>"',
               "Start a game from the person's exact words, or polish an existing game.",
               "lang= again polish-scope= polish-from= json",
-              "Run ``ga next <dir>`` after each step."),
+              "Run ``bgs next <dir>`` after each step."),
     "next": ("<dir>", "Check the current step of a game and print what to do next.",
              "json preview delivered= classroom-export= classroom-link=", ""),
     "init": ("<dir>", "Create a game from a template, or adopt one into a project.",
@@ -92,14 +92,14 @@ def _line(name: str) -> str:
 
 def render_help(all: bool = False) -> str:
     if all:
-        out = ["ga <command> [--help]", ""]
+        out = ["bgs <command> [--help]", ""]
         for name in COMMANDS:
             if name in ("help", "session"):
                 continue
             usage, desc, flags, prereq = COMMANDS[name]
             options = " ".join("--" + f.replace("=", " <v>").replace("*", " <v> (repeatable)")
                                for f in flags.split() if f)
-            out.append(f"ga {name} {usage}".rstrip())
+            out.append(f"bgs {name} {usage}".rstrip())
             out.append(f"  {desc}")
             if options:
                 out.append(f"  Options: {options}")
@@ -109,11 +109,11 @@ def render_help(all: bool = False) -> str:
         out.append(f"Studio roles: {', '.join(STUDIO_ROLES)}")
         return "\n".join(out)
 
-    out = ["ga <command> [--help]", "",
-           "Start here. Make a game from one request, then follow ``ga next`` until it says hand over:"]
+    out = ["bgs <command> [--help]", "",
+           "Start here. Make a game from one request, then follow ``bgs next`` until it says hand over:"]
     out += [_line(n) for n in MAIN if n in COMMANDS]
     out.append("")
-    out.append("You rarely type the rest: ``ga next`` names each one when its step needs it.")
+    out.append("You rarely type the rest: ``bgs next`` names each one when its step needs it.")
     listed = {"help", "session", *MAIN, *[n for _, ns in HELP_GROUPS for n in ns]}
     rest = [n for n in COMMANDS if n not in listed]
     for title, names in HELP_GROUPS:
@@ -121,5 +121,5 @@ def render_help(all: bool = False) -> str:
     if rest:
         out.append(f"  Other: {', '.join(rest)}")
     out.append("")
-    out.append("``ga <command> --help`` shows one command; ``ga help --all`` shows every command.")
+    out.append("``bgs <command> --help`` shows one command; ``bgs help --all`` shows every command.")
     return "\n".join(out)

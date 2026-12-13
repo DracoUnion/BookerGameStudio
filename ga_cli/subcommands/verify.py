@@ -1,4 +1,4 @@
-"""``ga verify`` — run the player-facing checks and write ``qa/verification.json``.
+"""``bgs verify`` — run the player-facing checks and write ``qa/verification.json``.
 
 Pattern (a) from the reference project: an orchestrator whose workflow steps
 are ``step_*`` methods, a thin agent layer that runs each check, and result
@@ -146,7 +146,7 @@ class VerifyOrchestrator:
 
 def verify_hdl(args: argparse.Namespace) -> int:
     if not args.dir:
-        raise UsageError("ga verify <dir> [--only a,b] [--details] [--json] [--profile default|portfolio]")
+        raise UsageError("bgs verify <dir> [--only a,b] [--details] [--json] [--profile default|portfolio]")
     if args.profile and args.profile not in ("default", "portfolio"):
         raise UsageError(f"unknown --profile {args.profile}")
     pkg = load_package(args.dir)

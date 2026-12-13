@@ -1,4 +1,4 @@
-"""``ga start`` / ``ga next`` — the guided game-making lifecycle.
+"""``bgs start`` / ``bgs next`` — the guided game-making lifecycle.
 
 ``start`` turns a one-line request into a project scaffold plus a production
 flow record. ``next`` reports which step the project is on and what to do
@@ -25,7 +25,7 @@ def _flow_path(root: Path) -> Path:
 def start_hdl(args: argparse.Namespace) -> int:
     request = " ".join(args.request.split()) if getattr(args, "request", None) else "a new game"
     if not args.dir:
-        raise UsageError('ga start <dir> "<request>"')
+        raise UsageError('bgsstart <dir> "<request>"')
     dest = Path(args.dir).resolve()
     slug = dest.name.lower()
     game_id = slug.replace("_", "-").replace(" ", "-") or "game"
@@ -44,7 +44,7 @@ def start_hdl(args: argparse.Namespace) -> int:
                                        "request": request, "current": STEPS[0]})
     print(f"✓ started {args.dir}")
     print(f"request: {request}")
-    print(f"next: ga next {args.dir}")
+    print(f"next: bgsnext {args.dir}")
     return EXIT_PASS
 
 
@@ -52,7 +52,7 @@ def next_hdl(args: argparse.Namespace) -> int:
     root = Path(args.dir).resolve()
     flow_file = _flow_path(root)
     if not flow_file.is_file():
-        raise UsageError(f"not a ga start project (missing production/flow.json): {root}")
+        raise UsageError(f"not a bgsstart project (missing production/flow.json): {root}")
     flow = json.loads(flow_file.read_text())
     current = flow.get("current", STEPS[0])
     if args.delivered is not None:
@@ -61,14 +61,14 @@ def next_hdl(args: argparse.Namespace) -> int:
         flow["delivered"] = args.delivered
         write_json(flow_file, flow)
     hint = {
-        "concept": "record the concept and rules in design/knowledge.json, then ga spec-check " + args.dir + " --lint",
-        "style": "run ga styles list, pick a look, then ga init --adopt into this project",
-        "slice": "finish a playable slice, then ga serve " + args.dir,
-        "play": "have a newcomer play two minutes; ga checkpoint " + args.dir + " greybox",
-        "revise": "revise with feedback (ga build-id " + args.dir + " to identify the build)",
-        "verify": "ga verify " + args.dir,
-        "pack": "ga pack " + args.dir,
-        "publish": "ga publish " + args.dir,
+        "concept": "record the concept and rules in design/knowledge.json, then bgsspec-check " + args.dir + " --lint",
+        "style": "run bgsstyles list, pick a look, then bgsinit --adopt into this project",
+        "slice": "finish a playable slice, then bgsserve " + args.dir,
+        "play": "have a newcomer play two minutes; bgscheckpoint " + args.dir + " greybox",
+        "revise": "revise with feedback (bgsbuild-id " + args.dir + " to identify the build)",
+        "verify": "bgsverify " + args.dir,
+        "pack": "bgspack " + args.dir,
+        "publish": "bgspublish " + args.dir,
     }.get(current, "hand over")
     if args.json:
         print(json.dumps({"current": current, "hint": hint, "mode": flow.get("mode")}, indent=2))
@@ -84,7 +84,7 @@ def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     p.add_argument("--polish-scope"); p.add_argument("--polish-from"); p.add_argument("--json", action="store_true")
     p.set_defaults(func=start_hdl)
 
-    p = subparsers.add_parser("next", help="Print what to do next in a ga start project.")
+    p = subparsers.add_parser("next", help="Print what to do next in a bgsstart project.")
     p.add_argument("dir"); p.add_argument("--delivered")
     p.add_argument("--classroom-export"); p.add_argument("--classroom-link")
     p.add_argument("--preview", action="store_true"); p.add_argument("--json", action="store_true")

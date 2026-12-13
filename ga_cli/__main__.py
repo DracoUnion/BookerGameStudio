@@ -1,4 +1,5 @@
-"""ga — the only entry point (``python -m ga_cli`` or the ``ga`` console script).
+"""bgs / game-studio — the only entry point (``python -m ga_cli`` or the
+``bgs`` / ``game-studio`` console scripts).
 
 Mirrors the reference architecture: build the top-level parser, walk the
 subcommand modules calling each module's ``reg_subparser(subparsers)``, then
@@ -20,12 +21,12 @@ from .util import EXIT_USAGE, UsageError
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="ga",
-        description="ga: the Game-Anything gate CLI (Python port).",
+        prog="bgs",
+        description="bgs: the Game-Anything gate CLI (Python port).",
         epilog=render_help(all=False),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--version", action="version", version=f"ga {__version__}")
+    parser.add_argument("--version", action="version", version=f"bgs {__version__}")
     subparsers = parser.add_subparsers(dest="command")
     register_all(subparsers)
     help_parser = subparsers.add_parser("help", help="Show commands and usage.")
@@ -61,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return int(func(args))
     except UsageError as error:
-        print(f"ga: {error}", file=sys.stderr)
+        print(f"bgs: {error}", file=sys.stderr)
         return EXIT_USAGE
 
 

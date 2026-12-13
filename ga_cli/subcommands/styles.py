@@ -1,4 +1,4 @@
-"""``ga styles`` — list, check or preview the bundled style packs.
+"""``bgs styles`` — list, check or preview the bundled style packs.
 
 The original bundles a large gallery with pinned asset hashes; this port ships
 a representative catalog so ``list``/``check``/``serve`` are fully usable in

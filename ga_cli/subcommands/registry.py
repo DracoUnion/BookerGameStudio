@@ -1,4 +1,4 @@
-"""``ga registry check`` — validate a community or local preview listing."""
+"""``bgs registry check`` — validate a community or local preview listing."""
 
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ def registry_hdl(args: argparse.Namespace) -> int:
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
         "registry", help="Validate community or local preview listings.",
-        description="ga registry check [root] [--registry <file>] [--preview] [--json]")
+        description="bgs registry check [root] [--registry <file>] [--preview] [--json]")
     parser.add_argument("sub", nargs="?", default="check", choices=["check"], help="operation")
     parser.add_argument("root", nargs="?", help="root directory holding the registry")
     parser.add_argument("--registry", help="explicit registry file name or path")

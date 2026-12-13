@@ -1,4 +1,4 @@
-# BookerGameStudio · ga (Python)
+# BookerGameStudio · bgs (Python)
 
 A Python re-implementation of the **Game-Anything `ga` gate CLI** from
 [HKUDS/Game-Anything](https://github.com/HKUDS/Game-Anything). "Turn any
@@ -25,51 +25,55 @@ the tool stays honest and testable on a machine without Node.
 
 ```sh
 cd BookerGameStudio
-pip install -e .            # optional; installs the `ga` console script
+pip install -e .            # optional; installs the `bgs` and `game-studio` console scripts
 # or run straight from the source tree:
 python -m ga_cli --help
 ```
+
+The tool installs under two names: **`bgs`** (short) and **`game-studio`**
+(long alias) — both run the same entry point. From the source tree, `python -m
+ga_cli` is equivalent to `bgs`.
 
 Exit-code contract: `0` pass · `1` a check failed / NOT_RUN · `2` usage error.
 
 ## Command tour
 
 ```sh
-ga where                       # the installed harness directory
-ga version                     # ga version
+bgs where                       # the installed harness directory
+bgs version                     # bgs version
 
 # guided loop
-ga start my-game "a bakery shift where I pick the sorting rule per ticket"
-ga next my-game
+bgs start my-game "a bakery shift where I pick the sorting rule per ticket"
+bgs next my-game
 
 # scaffold a playable starter
-ga init my-game --id my-game --title "My Game" --template room-management
-ga serve my-game              # real local preview (loopback HTTP)
-ga verify my-game             # pure suites run; browser suites report NOT_RUN
-ga spec-check my-game --lint  # validate requirements.json
-ga build-id my-game           # playable-identity digest
+bgs init my-game --id my-game --title "My Game" --template room-management
+bgs serve my-game              # real local preview (loopback HTTP)
+bgs verify my-game             # pure suites run; browser suites report NOT_RUN
+bgs spec-check my-game --lint  # validate requirements.json
+bgs build-id my-game           # playable-identity digest
 
 # art / assets / styles
-ga art bible my-game
-ga art prompt my-game keyart
-ga art tier my-game
-ga art critique my-game --provider minimax-m4 --image qa/shots/frame.png --yes
-ga assets check my-game
-ga styles list | ga styles --serve
+bgs art bible my-game
+bgs art prompt my-game keyart
+bgs art tier my-game
+bgs art critique my-game --provider minimax-m4 --image qa/shots/frame.png --yes
+bgs assets check my-game
+bgs styles list | bgs styles --serve
 
 # agents / training (Node/RL-gated → structured NOT_RUN)
-ga env my-game
-ga arena my-game --policies random,greedy
-ga runcard my-game
+bgs env my-game
+bgs arena my-game --policies random,greedy
+bgs runcard my-game
 
 # catalogue
-ga registry check .
-ga publish my-game --registry registry.json
-ga hub --root .
+bgs registry check .
+bgs publish my-game --registry registry.json
+bgs hub --root .
 
 # reviews
-ga session review my-game --host manual
-ga doctor                     # workspace + host availability
+bgs session review my-game --host manual
+bgs doctor                     # workspace + host availability
 ```
 
 ## What runs in pure Python vs. what is gated

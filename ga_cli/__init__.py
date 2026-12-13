@@ -1,4 +1,5 @@
-"""BookerGameStudio / ga — a Python port of the Game-Anything ``ga`` gate CLI.
+"""BookerGameStudio / bgs (alias game-studio) — a Python port of the
+Game-Anything ``ga`` gate CLI.
 
 Turn any knowledge into a game. Players and AI agents share the same rules,
 seeds and rewards.
@@ -29,5 +30,5 @@ __license__ = "MIT"
 
 from pathlib import Path
 
-# The installed harness root is the package's parent; used by ``ga where``.
+# The installed harness root is the package's parent; used by ``bgs where``.
 HARNESS_DIR = Path(__file__).resolve().parent.parent

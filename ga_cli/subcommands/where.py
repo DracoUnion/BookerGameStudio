@@ -1,4 +1,4 @@
-"""``ga where`` — print the installed harness directory."""
+"""``bgs where`` — print the installed harness directory."""
 
 from __future__ import annotations
 

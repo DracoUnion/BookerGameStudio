@@ -1,4 +1,4 @@
-"""``ga init`` — create a game from a template or adopt one into a project.
+"""``bgs init`` — create a game from a template or adopt one into a project.
 
 The pure-Python path scaffolds a playable ``plain``-engine starter (a frozen
 game page, the ``ga.json`` manifest, design/requirements content and a
@@ -264,11 +264,11 @@ def init_hdl(args: argparse.Namespace) -> int:
         return EXIT_FAIL
 
     if not args.dir:
-        raise UsageError("ga init <dir> --id <id> --title <title> [--template <name>] [--pack <look>]")
+        raise UsageError("bgs init <dir> --id <id> --title <title> [--template <name>] [--pack <look>]")
     if not args.id:
-        raise UsageError("ga init needs --id <lowercase-slug>")
+        raise UsageError("bgs init needs --id <lowercase-slug>")
     if not args.title:
-        raise UsageError("ga init needs --title <title>")
+        raise UsageError("bgs init needs --title <title>")
 
     pkg = build_scaffold(
         Path(args.dir),
@@ -282,7 +282,7 @@ def init_hdl(args: argparse.Namespace) -> int:
     )
     print(f"created {pkg.root / pkg.manifest['entry']}")
     print(f"manifest  {pkg.path('ga.json')}")
-    print(f"preview   ga serve {args.dir}")
+    print(f"preview   bgs serve {args.dir}")
     return 0
 
 

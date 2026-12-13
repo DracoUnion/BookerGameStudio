@@ -1,4 +1,4 @@
-"""``ga assets <action>`` — asset provenance, availability and generation.
+"""``bgs assets <action>`` — asset provenance, availability and generation.
 
 Nested command: ``lines``, ``check`` and ``providers`` run in pure Python;
 ``fetch``/``import``/``gen`` touch the network or external media tools and are
@@ -116,13 +116,13 @@ def assets_hdl(args: argparse.Namespace) -> int:
         return _gated(args, "import", "converting media provenance needs ffmpeg / the media toolchain")
     if action == "gen":
         return _gated(args, "gen", "generation is a paid call on the person's own key")
-    raise UsageError("ga assets lines|fetch|import|check|gen|providers")
+    raise UsageError("bgs assets lines|fetch|import|check|gen|providers")
 
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
         "assets", help="Asset provenance, availability and generation.",
-        description="ga assets lines|fetch|import|check|gen|providers")
+        description="bgs assets lines|fetch|import|check|gen|providers")
     sub = parser.add_subparsers(dest="action", required=True)
 
     sub.add_parser("lines", help="Show code, open and generated asset availability").set_defaults(action="lines")

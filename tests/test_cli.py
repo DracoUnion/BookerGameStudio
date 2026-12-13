@@ -1,4 +1,4 @@
-"""End-to-end tests for the ga CLI, driven in-process."""
+"""End-to-end tests for the bgs CLI, driven in-process."""
 
 from __future__ import annotations
 
@@ -95,7 +95,7 @@ def test_where_and_version(tmp_path: Path) -> None:
     code, out = run(["where"])
     assert code == 0 and out.strip()
     code, out = run(["version"])
-    assert code == 0 and out.startswith("ga ")
+    assert code == 0 and out.startswith("bgs ")
 
 
 def test_help_lists_commands() -> None:

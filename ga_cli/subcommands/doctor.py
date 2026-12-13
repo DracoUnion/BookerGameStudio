@@ -1,4 +1,4 @@
-"""``ga doctor`` — check the workspace, package browser and installed hosts."""
+"""``bgs doctor`` — check the workspace, package browser and installed hosts."""
 
 from __future__ import annotations
 

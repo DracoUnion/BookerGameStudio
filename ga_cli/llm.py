@@ -7,7 +7,7 @@ Two layers:
   OpenAI-compatible text-completion client.
 * :func:`ask_minimax` — a MiniMax M4 client mirroring the original
   ``harness/cli/lib/minimax.mjs`` (regions, PNG frame validation, opt-in
-  gating, body-size limit, error handling). This is what ``ga art critique``
+  gating, body-size limit, error handling). This is what ``bgs art critique``
   uses to turn game screenshots into a written art critique.
 """
 
@@ -125,7 +125,7 @@ def chat_completion_retry(
 
 
 # ---------------------------------------------------------------------------
-# MiniMax M4 client (used by ``ga art critique``)
+# MiniMax M4 client (used by ``bgs art critique``)
 # ---------------------------------------------------------------------------
 
 
