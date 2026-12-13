@@ -11,12 +11,54 @@ Exit codes: 0 pass · 1 a check failed / NOT_RUN · 2 usage or setup error.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from . import __version__
 from .command_meta import render_help
 from .subcommands import register_all
 from .util import EXIT_USAGE, UsageError
+
+
+def _add_global_llm_args(parser: argparse.ArgumentParser) -> None:
+    """Global LLM arguments, aligned with BookerMarkdownTool's ``__main__``.
+
+    These feed ``OpenAIClient.from_args`` / ``ask_chatgpt_retry`` and are read
+    before the subcommand token, exactly like the reference tool.
+    """
+    openai_key = os.environ.get("OPENAI_API_KEY")
+    openai_url = os.environ.get("OPENAI_BASE_URL")
+    openai_model = os.environ.get("OPENAI_CHAT_MODEL", "gpt-3.5-turbo")
+    openai_vmodel = os.environ.get("OPENAI_VIS_MODEL", "")
+    tti_key = os.environ.get("TTI_API_KEY")
+    tti_url = os.environ.get("TTI_BASE_URL")
+    tti_model = os.environ.get("TTI_MODEL", "")
+
+    parser.add_argument("-v", "--version", action="version", version=f"bgs {__version__}")
+    parser.add_argument("-m", "--model", default=openai_model, help="model name")
+    parser.add_argument("-k", "--key", default=openai_key, help="OpenAI API key")
+    parser.add_argument("-r", "--retry", type=int, default=1_000_000, help="retry count")
+    parser.add_argument("-tm", "--temp", type=float, default=1, help="temperature")
+    parser.add_argument("-tp", "--top-p", type=float, help="top-p")
+    parser.add_argument("-fp", "--frequency-penalty", type=float, help="frequency penalty")
+    parser.add_argument("-pp", "--presence-penalty", type=float, help="presence penalty")
+    parser.add_argument("-mt", "--max-tokens", type=int, default=None, help="max tokens")
+    parser.add_argument("-H", "--host", default=openai_url, help="API base URL")
+    parser.add_argument("--emb", default=os.environ.get("EMB_MODEL_PATH", "moka-ai/m3e-base"),
+                        help="embedding model path")
+    parser.add_argument("-vm", "--vmodel", default=openai_vmodel, help="vision model name")
+    parser.add_argument("-ik", "--tti-key", default=tti_key, help="text-to-image API key")
+    parser.add_argument("-ih", "--tti-host", default=tti_url, help="text-to-image API base URL")
+    parser.add_argument("-im", "--tti-model", default=tti_model, help="text-to-image model name")
+    parser.add_argument("-ua", "--user-agent", default="claude-cli/2.1.41 (external, cli)",
+                        help="HTTP User-Agent header")
+    parser.add_argument("-ST", "--no-stream", action="store_true", help="disable streaming")
+    parser.add_argument("-eb", "--extra-body", help="extra request body (JSON string)")
+    parser.add_argument("-ct", "--conn-timeout", type=int, default=60, help="connect timeout (s)")
+    parser.add_argument("-rt", "--read-timeout", type=int, default=120, help="read timeout (s)")
+    parser.add_argument("-rr", "--repetition-regex", default="", help="repetition-detection regex")
+    parser.add_argument("-TN", "--no-think", action="store_true", help="disable thinking mode")
+    parser.add_argument("-D", "--debug", action="store_true", help="debug mode")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -26,7 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=render_help(all=False),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--version", action="version", version=f"bgs {__version__}")
+    _add_global_llm_args(parser)
     subparsers = parser.add_subparsers(dest="command")
     register_all(subparsers)
     help_parser = subparsers.add_parser("help", help="Show commands and usage.")

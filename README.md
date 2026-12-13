@@ -26,6 +26,24 @@ python -m BookerGameStudio --help
 
 退出码约定：`0` 通过 · `1` 检查失败 / NOT_RUN · `2` 用法错误。
 
+## 全局 LLM 参数（与 BookerMarkdownTool 保持一致）
+
+顶层解析器提供 BookerMarkdownTool 的同一套 LLM 公共参数，喂给 `openai.py` 的 `OpenAIClient`（所有大模型调用都经它）：
+
+```
+-m/--model -k/--key -r/--retry -tm/--temp -tp/--top-p -fp/--frequency-penalty
+-pp/--presence-penalty -mt/--max-tokens -H/--host --emb -vm/--vmodel
+-ik/--tti-key -ih/--tti-host -im/--tti-model -ua/--user-agent -ST/--no-stream
+-eb/--extra-body -ct/--conn-timeout -rt/--read-timeout -rr/--repetition-regex
+-TN/--no-think -D/--debug
+```
+
+默认值读自环境变量 `OPENAI_API_KEY`、`OPENAI_BASE_URL`、`OPENAI_CHAT_MODEL`、`OPENAI_VIS_MODEL`、`TTI_*`、`EMB_MODEL_PATH`。例：
+
+```sh
+bgs -k sk-... -H https://api.openai.com/v1 -vm gpt-4o art critique my-game --image shot.png --yes
+```
+
 ## 命令速览
 
 ```sh
@@ -47,8 +65,7 @@ bgs build-id my-game          # 可玩构建摘要
 bgs art bible my-game
 bgs art prompt my-game keyart
 bgs art tier my-game
-bgs art critique my-game --provider minimax-m4 --image qa/shots/frame.png --yes
-bgs assets check my-game
+bgs -k KEY -H URL -vm gpt-4o art critique my-game --image qa/shots/frame.png --yesbgs assets check my-game
 bgs styles list | bgs styles --serve
 
 # 智能体 / 训练（受 Node/RL 门控 → 结构化 NOT_RUN）
@@ -77,7 +94,7 @@ bgs doctor                    # 工作区 + 宿主可用性
 | `spec-check` `build-id` `playtest-summary` `blind-pack/import` `trust` `content check` | `validate` `playtest` `checkpoint` `shots` `record` `judge` |
 | `registry check` `publish` `hub` `pack`（封面） | `pack --gif`、`showcase`、`mod *` |
 | `styles list/check/serve` | `assets gen/fetch/import`、`art gen/add/search/use/make/process` |
-| `art critique` — 经 `llm.ask_minimax` 真实调用 MiniMax M4（付费，需 `MINIMAX_API_KEY` + `--yes`） | `session … --run`（需编码代理宿主） |
+| `art critique` — 经 `OpenAIClient`（`openai.py`）真实调用视觉模型（`-vm/-m` + `-k`，付费，需 `--yes`） | `session … --run`（需编码代理宿主） |
 
 ## 目录结构
 
@@ -87,7 +104,7 @@ BookerGameStudio/
   __init__.py        # 包元信息 + HARNESS_DIR
   util.py            # 通用助手（I/O、哈希、模板、退出码）
   runtime.py         # 领域层（Package、serve、门控、宿主清单）
-  llm.py             # LLM 客户端层（标准库 urllib）：chat_completion + ask_minimax
+  openai.py          # LLM 客户端层（标准库 urllib，移植自 BookerMarkdownTool）：OpenAIClient
   command_meta.py    # 命令表 + help 渲染
   subcommands/       # 每个命令一个模块，各自暴露 reg_subparser
 tests/test_cli.py    # 进程内端到端测试

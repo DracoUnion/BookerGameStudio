@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from BookerGameStudio import llm
+from BookerGameStudio import openai as bgs_openai
 from BookerGameStudio.__main__ import main
 
 
@@ -31,55 +31,70 @@ def _valid_png(tmp_path: Path, name: str = "frame.png") -> Path:
     return path
 
 
-def test_llm_ask_minimax_requires_key() -> None:
-    with pytest.raises(llm.LLMError, match="MINIMAX_API_KEY"):
-        llm.ask_minimax("hello", env={})
+def test_openai_call_llm_retry(monkeypatch) -> None:
+    client = bgs_openai.OpenAIClient(api_key="k", base_url="https://api.test/v1")
+    calls: list[str] = []
+
+    def fake_post(url, payload, *, headers, timeout):
+        calls.append(url)
+        return 200, json.dumps({"choices": [{"message": {"content": "hello"}}]}).encode()
+
+    monkeypatch.setattr(bgs_openai, "_post_json", fake_post)
+    assert client.call_llm_retry("hi", "gpt-4", retry=2) == "hello"
+    assert calls and calls[0] == "https://api.test/v1/chat/completions"
 
 
-def test_llm_ask_minimax_requires_yes() -> None:
-    with pytest.raises(llm.LLMError, match="--yes"):
-        llm.ask_minimax("hello", yes=False, env={"MINIMAX_API_KEY": "k"})
+def test_openai_tool_loop(monkeypatch) -> None:
+    from argparse import Namespace
 
-
-def test_llm_ask_minimax_ok(monkeypatch, tmp_path: Path) -> None:
-    frame = _valid_png(tmp_path)
-    monkeypatch.setenv("MINIMAX_API_KEY", "k")
-    monkeypatch.delenv("MINIMAX_REGION", raising=False)
-
-    def fake_post(url, payload, *, headers, timeout=300.0):
-        assert url.endswith("/v1/chat/completions")
-        # confirm the frame was base64-embedded as an image_url
-        content = payload["messages"][0]["content"]
-        assert content[0]["type"] == "text"
-        assert content[1]["image_url"]["url"].startswith("data:image/png;base64,")
-        body = json.dumps({
-            "model": "MiniMax-M4",
-            "choices": [{"finish_reason": "stop", "message": {"content": "tighten the lighting"}}],
-        }).encode()
-        return 200, body
-
-    monkeypatch.setattr(llm, "_http_post_json", fake_post)
-    result = llm.ask_minimax("review", [str(frame)], yes=True, env=os.environ)
-    assert result["text"] == "tighten the lighting" and result["model"] == "MiniMax-M4"
+    client = bgs_openai.OpenAIClient(api_key="k", base_url="https://api.test/v1")
+    seq = iter([
+        {"choices": [{"message": {"content": "", "tool_calls": [
+            {"id": "1", "function": {"name": "tool_finish", "arguments": "{}"}}]}}]},
+    ])
+    def fake_post(url, payload, *, headers, timeout):
+        return 200, json.dumps(next(seq)).encode()
+    monkeypatch.setattr(bgs_openai, "_post_json", fake_post)
+    tools = bgs_openai.ToolsMixin()
+    args = Namespace(retry=3)
+    out = client.call_llm_with_toolcall_retry(
+        "go", "gpt-4", tools.get_tool_defs(), tools.get_tool_dict(),
+        tool_finish_name="tool_finish", retry=3)
+    assert isinstance(out, str)
 
 
 def test_art_critique_cli_no_key(tmp_path, monkeypatch) -> None:
     pkg_dir = tmp_path / "g"
     run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
     frame = _valid_png(tmp_path)
-    monkeypatch.delenv("MINIMAX_API_KEY", raising=False)
-    code, out = run(["art", "critique", str(pkg_dir), "--provider", "minimax-m4",
-                     "--image", str(frame), "--yes"])
-    assert code == 1 and "MINIMAX_API_KEY" in out
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    code, out = run(["art", "critique", str(pkg_dir), "--image", str(frame), "--yes"])
+    assert code == 2  # missing key is a setup error (reported on stderr)
 
 
-def test_art_critique_cli_refuses_without_yes(tmp_path, monkeypatch) -> None:
+def test_art_critique_cli_refuses_without_yes(tmp_path) -> None:
     pkg_dir = tmp_path / "g"
     run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
-    monkeypatch.setenv("MINIMAX_API_KEY", "k")
-    code, out = run(["art", "critique", str(pkg_dir), "--provider", "minimax-m4",
+    code, out = run(["-k", "KEY", "-m", "m", "art", "critique", str(pkg_dir),
                      "--prompt", "is it readable"])
-    assert code == 1 and "--yes" in out
+    assert code == 2  # a paid model call requires --yes
+
+
+def test_art_critique_ok(tmp_path, monkeypatch) -> None:
+    pkg_dir = tmp_path / "g"
+    run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
+    frame = _valid_png(tmp_path)
+
+    def fake_post(url, payload, *, headers, timeout):
+        content = payload["messages"][0]["content"]
+        assert any(c.get("type") == "image_url" for c in content)
+        return 200, json.dumps(
+            {"choices": [{"message": {"content": "tighten the lighting"}}]}).encode()
+
+    monkeypatch.setattr(bgs_openai, "_post_json", fake_post)
+    code, out = run(["-k", "KEY", "-vm", "vis-model", "art", "critique", str(pkg_dir),
+                     "--image", str(frame), "--yes"])
+    assert code == 0 and "tighten the lighting" in out
 
 
 

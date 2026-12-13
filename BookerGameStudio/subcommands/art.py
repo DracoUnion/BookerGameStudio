@@ -86,8 +86,8 @@ def _art_tier(args: argparse.Namespace) -> int:
     per_media["image"] = {"best": {"option": image_ready, "tier": "T2" if image_ready else "T0",
                                    "how": "local model" if image_ready == "comfyui" else "paid key"} if image_ready else None,
                           "alternatives": []}
-    per_media["review"] = {"best": {"option": "minimax-m4", "tier": "T3",
-                                    "how": "paid key"} if os.environ.get("MINIMAX_API_KEY") else None,
+    per_media["review"] = {"best": {"option": "vmodel (bgs art critique)", "tier": "T3",
+                                    "how": "paid vision-model call via OpenAIClient"} if os.environ.get("OPENAI_API_KEY") else None,
                            "alternatives": []}
     report = {"tier": "T2" if image_ready else "T0", "perMedia": per_media,
               "notes": ["key names only, never values"]}
@@ -132,20 +132,46 @@ _DEFAULT_CRITIQUE_PROMPT = (
 
 
 def _art_critique(args: argparse.Namespace) -> int:
-    """Run a real MiniMax M4 review of the game's frames (opted-in paid call)."""
-    if args.provider != "minimax-m4":
-        raise UsageError('bgs art critique <dir> --provider minimax-m4 --image <shot.png> [--prompt "<question>"] --yes')
+    """Run a model review of the game's frames via OpenAIClient (opted-in paid call).
+
+    Model, host, key and sampling come from the global LLM arguments
+    (``-m/-vm``, ``-H``, ``-k``, ``-tm`` …); ``-vm`` (visual model) wins for
+    multi-image reviews. The call is a paid model request, gated by ``--yes``.
+    """
+    import os
     images = list(getattr(args, "image", None) or [])
-    prompt = (args.prompt or "").strip()
+    prompt = (getattr(args, "prompt", None) or "").strip()
+    usage = ('bgs -k KEY -H URL art critique <dir> [--image <shot.png> ...] '
+             '[--prompt "<question>"] --yes')
     if not images and not prompt:
-        raise UsageError('bgs art critique <dir> --provider minimax-m4 --image <shot.png> [--prompt "<question>"] --yes')
-    from .. import llm
+        raise UsageError(usage)
+    if not getattr(args, "yes", False):
+        raise UsageError("model review is a paid call: rerun with --yes")
+    key = getattr(args, "key", None) or os.environ.get("OPENAI_API_KEY")
+    if not key:
+        raise UsageError("set -k/--key (or OPENAI_API_KEY) to call the model")
+    model = getattr(args, "vmodel", None) or getattr(args, "model", None)
+    if not model:
+        raise UsageError("set -m/--model (or -vm/--vmodel for images) for the review model")
+
+    from ..openai import LLMError, OpenAIClient
+    client = OpenAIClient.from_args(args)
+    question = prompt or _DEFAULT_CRITIQUE_PROMPT
     try:
-        result = llm.ask_minimax(prompt or _DEFAULT_CRITIQUE_PROMPT, images, yes=bool(getattr(args, "yes", False)))
-    except llm.LLMError as error:
-        print(f"ga: {error}")
+        if images:
+            raws = []
+            for p in images:
+                blob = Path(p).read_bytes()
+                if not blob:
+                    raise UsageError(f"image is empty: {p}")
+                raws.append(blob)
+            text = client.call_vlm_multi_retry(raws, question, model, args)
+        else:
+            text = client.ask_chatgpt_retry(question, model, args)
+    except LLMError as error:
+        print(f"bgs: {error}")
         return EXIT_FAIL
-    print(json.dumps(result, indent=2) if args.json else result["text"])
+    print(json.dumps({"model": model, "text": text}, indent=2) if args.json else text)
     return EXIT_PASS
 
 
@@ -190,12 +216,11 @@ def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     p = sub.add_parser("tier", help="Show which art routes this machine can run"); p.add_argument("dir", nargs="?"); p.add_argument("--json", action="store_true"); p.set_defaults(action="tier")
     p = sub.add_parser("plan", help="Plan the assets for this game"); p.add_argument("dir", nargs="?"); p.add_argument("--json", action="store_true"); p.set_defaults(action="plan")
     p = sub.add_parser("studio", help="List offline assets"); p.add_argument("dir", nargs="?"); p.add_argument("--group"); p.add_argument("--json", action="store_true"); p.set_defaults(action="studio")
-    p = sub.add_parser("critique", help="Ask MiniMax M4 for an art critique of selected frames (paid, --yes)")
+    p = sub.add_parser("critique", help="Model review of selected frames via OpenAIClient (paid, --yes)")
     p.add_argument("dir", nargs="?")
-    p.add_argument("--provider", default="minimax-m4")
     p.add_argument("--image", action="append", help="a game frame PNG (repeatable)")
     p.add_argument("--prompt")
-    p.add_argument("--yes", action="store_true", help="confirm the paid call")
+    p.add_argument("--yes", action="store_true", help="confirm the paid model call")
     p.add_argument("--json", action="store_true")
     p.set_defaults(action="critique")
     for name in ("gen", "add", "search", "use", "family", "make", "process", "assemble"):
