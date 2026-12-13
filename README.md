@@ -53,6 +53,7 @@ ga build-id my-game           # playable-identity digest
 ga art bible my-game
 ga art prompt my-game keyart
 ga art tier my-game
+ga art critique my-game --provider minimax-m4 --image qa/shots/frame.png --yes
 ga assets check my-game
 ga styles list | ga styles --serve
 
@@ -82,6 +83,7 @@ ga doctor                     # workspace + host availability
 | `spec-check` `build-id` `playtest-summary` `blind-pack/import` `trust` `content check` | `validate` `playtest` `checkpoint` `shots` `record` `judge` |
 | `registry check` `publish` `hub` `pack` (covers) | `pack --gif`, `showcase`, `mod *` |
 | `styles list/check/serve` | `assets gen/fetch/import`, `art gen/add/search/use/make/process` |
+| `art critique` — a real MiniMax M4 call via `llm.ask_minimax` (paid, needs `MINIMAX_API_KEY` + `--yes`) | `session … --run` (needs a coding-agent host) |
 | `session <kind> --host manual` (prepare) | `session … --run` (needs a coding-agent host) |
 
 ## Layout
@@ -92,6 +94,7 @@ ga_cli/
   __init__.py        # package metadata + HARNESS_DIR
   util.py            # generic helpers (I/O, hashing, templating, exit codes)
   runtime.py         # domain layer (Package, serve, gates, host rosters)
+  llm.py             # LLM client layer (stdlib urllib): chat_completion + ask_minimax
   command_meta.py    # command table + help rendering
   subcommands/       # one module per command, each exposes reg_subparser
 tests/test_cli.py    # in-process end-to-end tests

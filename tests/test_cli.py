@@ -2,16 +2,85 @@
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import io
 import json
+import os
+import struct
 import tempfile
 import urllib.request
 from pathlib import Path
 
 import pytest
 
+from ga_cli import llm
 from ga_cli.__main__ import main
+
+
+def _valid_png(tmp_path: Path, name: str = "frame.png") -> Path:
+    """Craft a minimal, validator-acceptable 16x16 PNG."""
+    sig = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+    png = bytearray(57)
+    png[0:16] = sig
+    png[16:20] = struct.pack(">I", 16)
+    png[20:24] = struct.pack(">I", 16)
+    png[45:57] = b"\x00\x00\x00\x00IEND\xaeB`\x82"
+    path = tmp_path / name
+    path.write_bytes(bytes(png))
+    return path
+
+
+def test_llm_ask_minimax_requires_key() -> None:
+    with pytest.raises(llm.LLMError, match="MINIMAX_API_KEY"):
+        llm.ask_minimax("hello", env={})
+
+
+def test_llm_ask_minimax_requires_yes() -> None:
+    with pytest.raises(llm.LLMError, match="--yes"):
+        llm.ask_minimax("hello", yes=False, env={"MINIMAX_API_KEY": "k"})
+
+
+def test_llm_ask_minimax_ok(monkeypatch, tmp_path: Path) -> None:
+    frame = _valid_png(tmp_path)
+    monkeypatch.setenv("MINIMAX_API_KEY", "k")
+    monkeypatch.delenv("MINIMAX_REGION", raising=False)
+
+    def fake_post(url, payload, *, headers, timeout=300.0):
+        assert url.endswith("/v1/chat/completions")
+        # confirm the frame was base64-embedded as an image_url
+        content = payload["messages"][0]["content"]
+        assert content[0]["type"] == "text"
+        assert content[1]["image_url"]["url"].startswith("data:image/png;base64,")
+        body = json.dumps({
+            "model": "MiniMax-M4",
+            "choices": [{"finish_reason": "stop", "message": {"content": "tighten the lighting"}}],
+        }).encode()
+        return 200, body
+
+    monkeypatch.setattr(llm, "_http_post_json", fake_post)
+    result = llm.ask_minimax("review", [str(frame)], yes=True, env=os.environ)
+    assert result["text"] == "tighten the lighting" and result["model"] == "MiniMax-M4"
+
+
+def test_art_critique_cli_no_key(tmp_path, monkeypatch) -> None:
+    pkg_dir = tmp_path / "g"
+    run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
+    frame = _valid_png(tmp_path)
+    monkeypatch.delenv("MINIMAX_API_KEY", raising=False)
+    code, out = run(["art", "critique", str(pkg_dir), "--provider", "minimax-m4",
+                     "--image", str(frame), "--yes"])
+    assert code == 1 and "MINIMAX_API_KEY" in out
+
+
+def test_art_critique_cli_refuses_without_yes(tmp_path, monkeypatch) -> None:
+    pkg_dir = tmp_path / "g"
+    run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
+    monkeypatch.setenv("MINIMAX_API_KEY", "k")
+    code, out = run(["art", "critique", str(pkg_dir), "--provider", "minimax-m4",
+                     "--prompt", "is it readable"])
+    assert code == 1 and "--yes" in out
+
 
 
 def run(args: list[str], cwd: Path | None = None) -> tuple[int, str]:
