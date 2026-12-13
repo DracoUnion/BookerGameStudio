@@ -19,6 +19,7 @@ from ..util import (
     EXIT_FAIL,
     EXIT_PASS,
     UsageError,
+    now_iso,
     read_json_optional,
     safe_mkdir,
     write_json,
@@ -87,7 +88,7 @@ def blind_pack(args: argparse.Namespace) -> int:
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(pkg.root, out, ignore=shutil.ignore_patterns(".git", "qa"))
-    write_json(out / "blind.json", {"game": pkg.manifest["id"], "packedAt": __import__("ga_cli.util", fromlist=["now_iso"]).now_iso()})
+    write_json(out / "blind.json", {"game": pkg.manifest["id"], "packedAt": now_iso()})
     print(f"blind pack → {out}")
     return EXIT_PASS
 

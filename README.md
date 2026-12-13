@@ -1,59 +1,49 @@
-# BookerGameStudio · bgs (Python)
+# BookerGameStudio · bgs（Python）
 
-A Python re-implementation of the **Game-Anything `ga` gate CLI** from
-[HKUDS/Game-Anything](https://github.com/HKUDS/Game-Anything). "Turn any
-knowledge into a game. Players and AI agents share the same rules, seeds and
-rewards."
+[HKUDS/Game-Anything](https://github.com/HKUDS/Game-Anything) 中 **Game-Anything `ga` 门 CLI** 的 Python 重写。"把任何知识变成游戏。玩家与 AI 智能体共享同一套规则、种子与奖励。"
 
-The original `ga` is a Node.js harness (`harness/cli/ga.mjs`) with a large
-command surface. This project keeps that **command surface** but rewrites it
-in Python and organises the code after the
-**BookerMarkdownTool module architecture** (see
-[`doc/项目结构.md`](doc/项目结构.md)):
+原版的 `ga` 是一个 Node.js 工具（`harness/cli/ga.mjs`），命令面很大。本项目保留这套**命令面**，用 Python 重写，并按 **BookerMarkdownTool 的模块架构**组织代码（见
+[`doc/项目结构.md`](doc/项目结构.md)）：
 
-- a single entry point that registers each subcommand module and dispatches;
-- shared generic helpers (`util`) and a domain client layer (`runtime`);
-- subcommand modules in two patterns: **orchestrator + agent** (e.g. `verify`)
-  and **open prepare/finish loop** (e.g. `session`), plus pure-Python tools.
+- 单一入口，注册各子命令模块并派发；
+- 通用助手（`util`）与领域客户端层（`runtime`）；
+- 子命令模块遵循两种模式：**编排器 + 智能体**（如 `verify`）、**开放的 prepare/finish 循环**（如 `session`），外加纯 Python 工具。
 
-The CLI needs **only the Python standard library**. Commands that depend on the
-original runtime — a Playwright browser, headless RL training, paid media keys —
-are detected and reported as structured `NOT_RUN` reports rather than faked, so
-the tool stays honest and testable on a machine without Node.
+> 命名说明：命令行工具名为 **`bgs`**（短名）与 **`game-studio`**（长别名），二者跑同一入口；包名为 `BookerGameStudio`；数据格式仍为 `ga.json`（与原版一致，未改名）。
 
-## Install / run
+CLI **仅依赖 Python 标准库**。依赖原版运行时的命令——Playwright 浏览器、无头 RL 训练、付费媒体密钥——会被检测到并以结构化的 `NOT_RUN` 报告呈现，而非伪造结果，从而在不装 Node 的机器上依然诚实、可测试。
+
+## 安装 / 运行
 
 ```sh
 cd BookerGameStudio
-pip install -e .            # optional; installs the `bgs` and `game-studio` console scripts
-# or run straight from the source tree:
-python -m ga_cli --help
+pip install -e .            # 可选；安装 `bgs` 与 `game-studio` 两个控制台脚本
+# 或直接从源码树运行：
+python -m BookerGameStudio --help
 ```
 
-The tool installs under two names: **`bgs`** (short) and **`game-studio`**
-(long alias) — both run the same entry point. From the source tree, `python -m
-ga_cli` is equivalent to `bgs`.
+工具装好后有两个名字：**`bgs`**（短）与 **`game-studio`**（长别名），二者等价；在源码树里 `python -m BookerGameStudio` 等价于 `bgs`。
 
-Exit-code contract: `0` pass · `1` a check failed / NOT_RUN · `2` usage error.
+退出码约定：`0` 通过 · `1` 检查失败 / NOT_RUN · `2` 用法错误。
 
-## Command tour
+## 命令速览
 
 ```sh
-bgs where                       # the installed harness directory
-bgs version                     # bgs version
+bgs where                      # 已安装的工具目录
+bgs version                    # bgs 版本
 
-# guided loop
-bgs start my-game "a bakery shift where I pick the sorting rule per ticket"
+# 引导式循环
+bgs start my-game "一个烘焙班次的游戏，我为每辆货车挑选合适的排序规则"
 bgs next my-game
 
-# scaffold a playable starter
+# 生成一个可玩的起始游戏
 bgs init my-game --id my-game --title "My Game" --template room-management
-bgs serve my-game              # real local preview (loopback HTTP)
-bgs verify my-game             # pure suites run; browser suites report NOT_RUN
-bgs spec-check my-game --lint  # validate requirements.json
-bgs build-id my-game           # playable-identity digest
+bgs serve my-game             # 真实的本地预览（loopback HTTP）
+bgs verify my-game            # 纯 Python 套件运行；浏览器套件报 NOT_RUN
+bgs spec-check my-game --lint # 校验 requirements.json
+bgs build-id my-game          # 可玩构建摘要
 
-# art / assets / styles
+# 美术 / 资源 / 风格
 bgs art bible my-game
 bgs art prompt my-game keyart
 bgs art tier my-game
@@ -61,57 +51,55 @@ bgs art critique my-game --provider minimax-m4 --image qa/shots/frame.png --yes
 bgs assets check my-game
 bgs styles list | bgs styles --serve
 
-# agents / training (Node/RL-gated → structured NOT_RUN)
+# 智能体 / 训练（受 Node/RL 门控 → 结构化 NOT_RUN）
 bgs env my-game
 bgs arena my-game --policies random,greedy
 bgs runcard my-game
 
-# catalogue
+# 目录 / 发布
 bgs registry check .
 bgs publish my-game --registry registry.json
 bgs hub --root .
 
-# reviews
+# 评审
 bgs session review my-game --host manual
-bgs doctor                     # workspace + host availability
+bgs doctor                    # 工作区 + 宿主可用性
 ```
 
-## What runs in pure Python vs. what is gated
+## 哪些命令在纯 Python 里可完整运行，哪些被门控
 
-| Runs fully here | Gated (needs the Node harness / providers) |
+| 完整可跑 | 门控（需 Node 工具 / 提供商） |
 | --- | --- |
-| `where` `version` `help` | `serve --lang` full runtime, `checkpoint`, `shots`, `record`, `judge`, `replay`, `export` |
-| `init` (starter scaffold) | `init --adopt` (binding authored content) |
-| `serve` (static preview) | `env` `arena` `window` `evolve` `wrap` (headless rules + RL) |
-| `verify` — spec, assets, production, build; browser suites → `NOT_RUN` | the browser-driven suites |
+| `where` `version` `help` | `serve --lang` 完整运行时、`checkpoint`、`shots`、`record`、`judge`、`replay`、`export` |
+| `init`（起始脚手架） | `init --adopt`（绑定已创作内容） |
+| `serve`（静态预览） | `env` `arena` `window` `evolve` `wrap`（无头规则 + RL） |
+| `verify` — spec、assets、production、build；浏览器套件 → `NOT_RUN` | 浏览器驱动的套件 |
 | `spec-check` `build-id` `playtest-summary` `blind-pack/import` `trust` `content check` | `validate` `playtest` `checkpoint` `shots` `record` `judge` |
-| `registry check` `publish` `hub` `pack` (covers) | `pack --gif`, `showcase`, `mod *` |
-| `styles list/check/serve` | `assets gen/fetch/import`, `art gen/add/search/use/make/process` |
-| `art critique` — a real MiniMax M4 call via `llm.ask_minimax` (paid, needs `MINIMAX_API_KEY` + `--yes`) | `session … --run` (needs a coding-agent host) |
-| `session <kind> --host manual` (prepare) | `session … --run` (needs a coding-agent host) |
+| `registry check` `publish` `hub` `pack`（封面） | `pack --gif`、`showcase`、`mod *` |
+| `styles list/check/serve` | `assets gen/fetch/import`、`art gen/add/search/use/make/process` |
+| `art critique` — 经 `llm.ask_minimax` 真实调用 MiniMax M4（付费，需 `MINIMAX_API_KEY` + `--yes`） | `session … --run`（需编码代理宿主） |
 
-## Layout
+## 目录结构
 
 ```
-ga_cli/
-  __main__.py        # entry: build parser, register_all(subparsers), dispatch
-  __init__.py        # package metadata + HARNESS_DIR
-  util.py            # generic helpers (I/O, hashing, templating, exit codes)
-  runtime.py         # domain layer (Package, serve, gates, host rosters)
-  llm.py             # LLM client layer (stdlib urllib): chat_completion + ask_minimax
-  command_meta.py    # command table + help rendering
-  subcommands/       # one module per command, each exposes reg_subparser
-tests/test_cli.py    # in-process end-to-end tests
+BookerGameStudio/
+  __main__.py        # 入口：构建解析器，register_all(subparsers)，派发
+  __init__.py        # 包元信息 + HARNESS_DIR
+  util.py            # 通用助手（I/O、哈希、模板、退出码）
+  runtime.py         # 领域层（Package、serve、门控、宿主清单）
+  llm.py             # LLM 客户端层（标准库 urllib）：chat_completion + ask_minimax
+  command_meta.py    # 命令表 + help 渲染
+  subcommands/       # 每个命令一个模块，各自暴露 reg_subparser
+tests/test_cli.py    # 进程内端到端测试
 ```
 
-## Tests
+## 测试
 
 ```sh
 pip install pytest
 python -m pytest -q
 ```
 
-## License
+## 许可
 
-MIT. The Game-Anything project and its bundled components are MIT; this is an
-independent Python port of the CLI surface.
+MIT。Game-Anything 项目及其捆绑组件均为 MIT；本项目是 CLI 命令面的独立 Python 移植。

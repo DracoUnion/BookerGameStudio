@@ -8,14 +8,15 @@ This package mirrors the command surface of the original Node.js ``ga``
 (``harness/cli/ga.mjs`` in HKUDS/Game-Anything) but is written in Python and
 organised after the BookerMarkdownTool module architecture:
 
-* :mod:`ga_cli.__main__` is the only entry point. It builds the top-level
-  argparse parser, registers every subcommand by calling each module's
-  ``reg_subparser(subparsers)``, then dispatches to ``args.func(args)``.
-* :mod:`ga_cli.util` holds the generic, command-agnostic helpers.
-* :mod:`ga_cli.runtime` holds the Game-Anything-specific shared infrastructure
-  (package loading, the local preview server, host roster, runtime gates).
-* each subcommand is one module under :mod:`ga_cli.subcommands` exposing
-  ``reg_subparser(subparsers)`` plus its ``xxx_hdl`` entry functions.
+* :mod:`BookerGameStudio.__main__` is the only entry point. It builds the
+  top-level argparse parser, registers every subcommand by calling each
+  module's ``reg_subparser(subparsers)``, then dispatches to ``args.func(args)``.
+* :mod:`BookerGameStudio.util` holds the generic, command-agnostic helpers.
+* :mod:`BookerGameStudio.runtime` holds the Game-Anything-specific shared
+  infrastructure (package loading, the local preview server, host roster,
+  runtime gates).
+* each subcommand is one module under :mod:`BookerGameStudio.subcommands`
+  exposing ``reg_subparser(subparsers)`` plus its ``xxx_hdl`` entry functions.
 
 Exit-code contract (same as the original ``ga``):
 

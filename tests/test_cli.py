@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from ga_cli import llm
-from ga_cli.__main__ import main
+from BookerGameStudio import llm
+from BookerGameStudio.__main__ import main
 
 
 def _valid_png(tmp_path: Path, name: str = "frame.png") -> Path:
@@ -127,7 +127,7 @@ def test_init_rejects_bad_slug(tmp_path: Path) -> None:
 
 
 def test_serve_returns_a_real_url(tmp_path: Path) -> None:
-    from ga_cli.runtime import serve, load_package
+    from BookerGameStudio.runtime import serve, load_package
 
     pkg_dir = tmp_path / "g"
     run(["init", str(pkg_dir), "--id", "g", "--title", "G"])

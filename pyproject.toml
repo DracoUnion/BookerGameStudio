@@ -19,17 +19,17 @@ dependencies = []
 test = ["pytest>=7"]
 
 [project.scripts]
-bgs = "ga_cli.__main__:main"
-game-studio = "ga_cli.__main__:main"
+bgs = "BookerGameStudio.__main__:main"
+game-studio = "BookerGameStudio.__main__:main"
 
 [tool.setuptools]
 packages = [
-    "ga_cli",
-    "ga_cli.subcommands",
+    "BookerGameStudio",
+    "BookerGameStudio.subcommands",
 ]
 
 [tool.setuptools.package-data]
-ga_cli = ["py.typed"]
+BookerGameStudio = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

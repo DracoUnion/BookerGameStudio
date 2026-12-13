@@ -1,5 +1,5 @@
-"""bgs / game-studio — the only entry point (``python -m ga_cli`` or the
-``bgs`` / ``game-studio`` console scripts).
+"""bgs / game-studio — the only entry point (``python -m BookerGameStudio`` or
+the ``bgs`` / ``game-studio`` console scripts).
 
 Mirrors the reference architecture: build the top-level parser, walk the
 subcommand modules calling each module's ``reg_subparser(subparsers)``, then
