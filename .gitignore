@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+.pytest_cache/
+.venv/
+venv/
+.ga-tmp/
+# generated game scaffolds
+store/
+qa/
+node_modules/
+*.log
+.DS_Store

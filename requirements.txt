@@ -1,0 +1,3 @@
+# ga_cli has zero runtime dependencies (standard library only).
+# Development / test extras:
+pytest>=7
