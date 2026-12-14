@@ -92,13 +92,13 @@ def serve_hdl(args: argparse.Namespace) -> int:
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
-        "styles", help="List, check, compare or select style packs.",
+        "styles", help="列出、校验、对比或选择风格包",
         description="List, check, compare or select style packs.")
-    parser.add_argument("--list", action="store_true", help="list packs as text")
-    parser.add_argument("--serve", action="store_true", help="serve a local gallery")
-    parser.add_argument("--check", action="store_true", help="verify style-pack integrity")
-    parser.add_argument("--out", help="where to write the gallery")
-    parser.add_argument("--lang", default="en", help="gallery UI language")
-    parser.add_argument("--json", action="store_true", help="machine-readable output")
-    parser.add_argument("--port", type=int, default=0, help="port for --serve")
+    parser.add_argument("--list", action="store_true", help="以文本列出风格包")
+    parser.add_argument("--serve", action="store_true", help="伺服本地画廊")
+    parser.add_argument("--check", action="store_true", help="校验风格包完整性")
+    parser.add_argument("--out", help="画廊输出位置")
+    parser.add_argument("--lang", default="en", help="画廊界面语言")
+    parser.add_argument("--json", action="store_true", help="机器可读输出")
+    parser.add_argument("--port", type=int, default=0, help="--serve 所用端口")
     parser.set_defaults(func=serve_hdl, serve=False, list=False, check=False)

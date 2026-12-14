@@ -113,7 +113,7 @@ def mod_hdl(args: argparse.Namespace) -> int:
 
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
-    p = subparsers.add_parser("pack", help="Compose localized store covers and an optional GIF.")
+    p = subparsers.add_parser("pack", help="生成本地化商店封面及可选 GIF")
     p.add_argument("dir")
     for f in ("gif", "from", "to", "seed", "lang", "size", "fps", "keyart", "ref"):
         p.add_argument(f"--{f}")
@@ -121,18 +121,18 @@ def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=pack_hdl)
 
-    p = subparsers.add_parser("publish", help="Register a portfolio submission or a local preview.")
+    p = subparsers.add_parser("publish", help="登记作品集提交或本地预览")
     p.add_argument("dir"); p.add_argument("--registry"); p.add_argument("--level")
     p.add_argument("--preview", action="store_true"); p.add_argument("--standalone-root")
     p.add_argument("--evidence-root"); p.add_argument("--json", action="store_true")
     p.set_defaults(func=publish_hdl)
 
-    p = subparsers.add_parser("hub", help="Serve the workspace catalogue and isolated game origins.")
+    p = subparsers.add_parser("hub", help="伺服工作区目录与各游戏隔离源")
     p.add_argument("--root"); p.add_argument("--standalone-root"); p.add_argument("--preview-registry")
     p.add_argument("--port", type=int); p.add_argument("--json", action="store_true")
     p.set_defaults(func=hub_hdl)
 
-    p = subparsers.add_parser("mod", help="Build and publish an always-on enhancement mod.")
+    p = subparsers.add_parser("mod", help="构建并发布常驻增强 Mod")
     sub = p.add_subparsers(dest="action", required=True)
     for name in ("init", "remix", "release", "plan", "build", "verify", "match"):
         q = sub.add_parser(name)

@@ -14,6 +14,6 @@ def version_hdl(args: argparse.Namespace) -> int:
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
-        "version", help="Print the bgs version.",
+        "version", help="输出 bgs 版本",
         description="Print the bgs version and harness path.")
     parser.set_defaults(func=version_hdl)

@@ -75,13 +75,13 @@ def registry_hdl(args: argparse.Namespace) -> int:
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
-        "registry", help="Validate community or local preview listings.",
+        "registry", help="校验社区或本地预览列表",
         description="bgs registry check [root] [--registry <file>] [--preview] [--json]")
-    parser.add_argument("sub", nargs="?", default="check", choices=["check"], help="operation")
-    parser.add_argument("root", nargs="?", help="root directory holding the registry")
-    parser.add_argument("--registry", help="explicit registry file name or path")
-    parser.add_argument("--preview", action="store_true", help="check a preview registry")
-    parser.add_argument("--standalone-root", help="root of pinned standalone sources")
-    parser.add_argument("--evidence-root", help="release evidence root")
-    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    parser.add_argument("sub", nargs="?", default="check", choices=["check"], help="操作")
+    parser.add_argument("root", nargs="?", help="存放注册表的根目录")
+    parser.add_argument("--registry", help="显式注册表文件名或路径")
+    parser.add_argument("--preview", action="store_true", help="校验预览版注册表")
+    parser.add_argument("--standalone-root", help="固定独立源的根目录")
+    parser.add_argument("--evidence-root", help="发布证据根目录")
+    parser.add_argument("--json", action="store_true", help="机器可读输出")
     parser.set_defaults(func=registry_hdl)

@@ -158,33 +158,33 @@ def assets_hdl(args: argparse.Namespace) -> int:
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
-        "assets", help="Asset provenance, availability and generation.",
+        "assets", help="资产来源、可用性与生成",
         description="bgs assets lines|fetch|import|check|gen|providers")
     sub = parser.add_subparsers(dest="action", required=True)
 
-    sub.add_parser("lines", help="Show code, open and generated asset availability").set_defaults(action="lines")
-    p_check = sub.add_parser("check", help="Check provenance for every shipped asset.")
-    p_check.add_argument("target", nargs="?", help="the game package directory")
+    sub.add_parser("lines", help="展示代码 / 开放 / 生成类资产可用性").set_defaults(action="lines")
+    p_check = sub.add_parser("check", help="校验每个随包资产的来源")
+    p_check.add_argument("target", nargs="?", help="游戏包目录")
     p_check.add_argument("--json", action="store_true")
     p_check.set_defaults(action="check")
-    p_fetch = sub.add_parser("fetch", help="Download an open-licence asset and record provenance.")
+    p_fetch = sub.add_parser("fetch", help="下载开放许可资产并记录来源")
     p_fetch.add_argument("url"); p_fetch.add_argument("target", nargs="?")
     p_fetch.add_argument("--license"); p_fetch.add_argument("--author")
     p_fetch.add_argument("--json", action="store_true")
     p_fetch.set_defaults(action="fetch")
-    p_imp = sub.add_parser("import", help="Convert local art, a model or audio with provenance.")
+    p_imp = sub.add_parser("import", help="带来源信息转换本地美术、模型或音频")
     p_imp.add_argument("target"); p_imp.add_argument("source")
     p_imp.add_argument("--kind"); p_imp.add_argument("--license"); p_imp.add_argument("--author")
     p_imp.add_argument("--json", action="store_true")
     p_imp.set_defaults(action="import")
-    p_gen = sub.add_parser("gen", help="Generate one image/video via OpenAIClient/SeedanceClient (real call).")
+    p_gen = sub.add_parser("gen", help="经 OpenAIClient/SeedanceClient 生成一张图 / 一段视频（真实调用）")
     p_gen.add_argument("target", nargs="?")
     p_gen.add_argument("--provider"); p_gen.add_argument("--prompt")
     p_gen.add_argument("--out"); p_gen.add_argument("--kind"); p_gen.add_argument("--size")
     p_gen.add_argument("--seconds")
     p_gen.add_argument("--json", action="store_true")
     p_gen.set_defaults(action="gen")
-    p_prov = sub.add_parser("providers", help="List the generation providers.")
+    p_prov = sub.add_parser("providers", help="列出各生成服务提供商")
     p_prov.add_argument("--json", action="store_true")
     p_prov.set_defaults(action="providers")
 

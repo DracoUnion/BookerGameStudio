@@ -63,11 +63,11 @@ def doctor_hdl(args: argparse.Namespace) -> int:
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
-        "doctor", help="Check the workspace, package browser and installed hosts.",
+        "doctor", help="检查工作区、浏览器包与已安装宿主",
         description="Check the current workspace, the package browser and installed host entries.")
-    parser.add_argument("dir", nargs="?", help="an optional package directory to inspect")
-    parser.add_argument("--host", dest="host_id", help="require this review host id")
-    parser.add_argument("--require-browser", action="store_true", help="require the browser gate to pass")
-    parser.add_argument("--require-cli-reviewer", action="store_true", help="require an automated reviewer")
-    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    parser.add_argument("dir", nargs="?", help="可选的要检查的包目录")
+    parser.add_argument("--host", dest="host_id", help="要求此评审宿主 id")
+    parser.add_argument("--require-browser", action="store_true", help="要求浏览器门禁通过")
+    parser.add_argument("--require-cli-reviewer", action="store_true", help="要求有自动评审器")
+    parser.add_argument("--json", action="store_true", help="机器可读输出")
     parser.set_defaults(func=doctor_hdl)

@@ -53,11 +53,11 @@ def serve_hdl(args: argparse.Namespace) -> int:
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
-        "serve", help="Serve a frozen playable build at a local address.",
+        "serve", help="在本地地址伺服冻结的可玩构建",
         description="Serve a game at a stable local loopback address. Use --raw to serve a directory as-is.")
-    parser.add_argument("dir", nargs="?", help="the game package directory")
-    parser.add_argument("--raw", action="store_true", help="serve the directory as-is (no ga.json needed)")
-    parser.add_argument("--lang", help="shipped locale to open in")
-    parser.add_argument("--port", type=int, default=0, help="port (0 picks one)")
-    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    parser.add_argument("dir", nargs="?", help="游戏包目录")
+    parser.add_argument("--raw", action="store_true", help="原样伺服该目录（无需 ga.json）")
+    parser.add_argument("--lang", help="打开时使用的随附语言")
+    parser.add_argument("--port", type=int, default=0, help="端口（0 为自动挑选）")
+    parser.add_argument("--json", action="store_true", help="机器可读输出")
     parser.set_defaults(func=serve_hdl)

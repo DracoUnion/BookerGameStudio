@@ -101,14 +101,14 @@ def session_hdl(args: argparse.Namespace) -> int:
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
-        "session", help="Prepare, run, or import an independent review.",
+        "session", help="准备、运行或导入一场独立评审",
         description=f"bgs session {'|'.join(_SESSION_KINDS + STUDIO_ROLES)} --host <id> [--run]")
     parser.add_argument("kind", choices=_SESSION_KINDS + STUDIO_ROLES)
-    parser.add_argument("dir", nargs="?", help="the game package directory")
+    parser.add_argument("dir", nargs="?", help="游戏包目录")
     parser.add_argument("--host", dest="review_host", default="manual")
-    parser.add_argument("--run", action="store_true", help="run the model review now")
+    parser.add_argument("--run", action="store_true", help="立即运行模型评审")
     parser.add_argument("--builder")
-    parser.add_argument("--image", action="append", help="a frame to review (repeatable)")
+    parser.add_argument("--image", action="append", help="待评审的帧（可重复）")
     parser.add_argument("--prompt")
     parser.add_argument("--out")
     parser.add_argument("--phase")

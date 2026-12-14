@@ -14,6 +14,6 @@ def where_hdl(args: argparse.Namespace) -> int:
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
-        "where", help="Print the installed harness directory.",
+        "where", help="输出已安装工具目录",
         description="Print the installed harness directory.")
     parser.set_defaults(func=where_hdl)

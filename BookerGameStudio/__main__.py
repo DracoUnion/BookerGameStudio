@@ -35,30 +35,30 @@ def _add_global_llm_args(parser: argparse.ArgumentParser) -> None:
     tti_model = os.environ.get("TTI_MODEL", "")
 
     parser.add_argument("-v", "--version", action="version", version=f"bgs {__version__}")
-    parser.add_argument("-m", "--model", default=openai_model, help="model name")
-    parser.add_argument("-k", "--key", default=openai_key, help="OpenAI API key")
-    parser.add_argument("-r", "--retry", type=int, default=1_000_000, help="retry count")
-    parser.add_argument("-tm", "--temp", type=float, default=1, help="temperature")
+    parser.add_argument("-m", "--model", default=openai_model, help="模型名称")
+    parser.add_argument("-k", "--key", default=openai_key, help="OpenAI API 密钥")
+    parser.add_argument("-r", "--retry", type=int, default=1_000_000, help="重试次数")
+    parser.add_argument("-tm", "--temp", type=float, default=1, help="温度")
     parser.add_argument("-tp", "--top-p", type=float, help="top-p")
-    parser.add_argument("-fp", "--frequency-penalty", type=float, help="frequency penalty")
-    parser.add_argument("-pp", "--presence-penalty", type=float, help="presence penalty")
-    parser.add_argument("-mt", "--max-tokens", type=int, default=None, help="max tokens")
-    parser.add_argument("-H", "--host", default=openai_url, help="API base URL")
+    parser.add_argument("-fp", "--frequency-penalty", type=float, help="频率惩罚")
+    parser.add_argument("-pp", "--presence-penalty", type=float, help="存在惩罚")
+    parser.add_argument("-mt", "--max-tokens", type=int, default=None, help="最大 token 数")
+    parser.add_argument("-H", "--host", default=openai_url, help="API 基础地址（覆盖 OPENAI_BASE_URL）")
     parser.add_argument("--emb", default=os.environ.get("EMB_MODEL_PATH", "moka-ai/m3e-base"),
-                        help="embedding model path")
-    parser.add_argument("-vm", "--vmodel", default=openai_vmodel, help="vision model name")
-    parser.add_argument("-ik", "--tti-key", default=tti_key, help="text-to-image API key")
-    parser.add_argument("-ih", "--tti-host", default=tti_url, help="text-to-image API base URL")
-    parser.add_argument("-im", "--tti-model", default=tti_model, help="text-to-image model name")
+                        help="嵌入模型路径")
+    parser.add_argument("-vm", "--vmodel", default=openai_vmodel, help="视觉模型名")
+    parser.add_argument("-ik", "--tti-key", default=tti_key, help="文生图 API 密钥")
+    parser.add_argument("-ih", "--tti-host", default=tti_url, help="文生图 API 地址")
+    parser.add_argument("-im", "--tti-model", default=tti_model, help="文生图模型名")
     parser.add_argument("-ua", "--user-agent", default="claude-cli/2.1.41 (external, cli)",
-                        help="HTTP User-Agent header")
-    parser.add_argument("-ST", "--no-stream", action="store_true", help="disable streaming")
-    parser.add_argument("-eb", "--extra-body", help="extra request body (JSON string)")
-    parser.add_argument("-ct", "--conn-timeout", type=int, default=60, help="connect timeout (s)")
-    parser.add_argument("-rt", "--read-timeout", type=int, default=120, help="read timeout (s)")
-    parser.add_argument("-rr", "--repetition-regex", default="", help="repetition-detection regex")
-    parser.add_argument("-TN", "--no-think", action="store_true", help="disable thinking mode")
-    parser.add_argument("-D", "--debug", action="store_true", help="debug mode")
+                        help="HTTP User-Agent 请求头")
+    parser.add_argument("-ST", "--no-stream", action="store_true", help="关闭流式输出")
+    parser.add_argument("-eb", "--extra-body", help="额外请求体（JSON 字符串）")
+    parser.add_argument("-ct", "--conn-timeout", type=int, default=60, help="连接超时（秒）")
+    parser.add_argument("-rt", "--read-timeout", type=int, default=120, help="读取超时（秒）")
+    parser.add_argument("-rr", "--repetition-regex", default="", help="复读检测正则")
+    parser.add_argument("-TN", "--no-think", action="store_true", help="关闭思考模式")
+    parser.add_argument("-D", "--debug", action="store_true", help="调试模式")
 
 
 def _add_global_seedance_args(parser: argparse.ArgumentParser) -> None:
@@ -71,13 +71,13 @@ def _add_global_seedance_args(parser: argparse.ArgumentParser) -> None:
     seed_url = os.environ.get("SEEDANCE_BASE_URL")
     seed_model = os.environ.get("SEEDANCE_MODEL", "")
     parser.add_argument("-sk", "--seedance-key", default=seed_key,
-                        help="Seedance API Key (env SEEDANCE_API_KEY)")
+                        help="Seedance API 密钥（环境变量 SEEDANCE_API_KEY）")
     parser.add_argument("-sh", "--seedance-host", default=seed_url,
-                        help="Seedance Base URL (env SEEDANCE_BASE_URL)")
+                        help="Seedance API 地址（环境变量 SEEDANCE_BASE_URL）")
     parser.add_argument("-sm", "--seedance-model", default=seed_model,
-                        help="image-to-video model name (env SEEDANCE_MODEL)")
+                        help="图生视频模型名（环境变量 SEEDANCE_MODEL）")
     parser.add_argument("--poll-timeout", type=int, default=600,
-                        help="Seedance polling total timeout (seconds)")
+                        help="Seedance 轮询总超时（秒）")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -91,7 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_global_seedance_args(parser)
     subparsers = parser.add_subparsers(dest="command")
     register_all(subparsers)
-    help_parser = subparsers.add_parser("help", help="Show commands and usage.")
+    help_parser = subparsers.add_parser("help", help="显示命令与用法")
     help_parser.add_argument("--all", action="store_true")
 
     def _help_hdl(a: argparse.Namespace) -> int:

@@ -172,14 +172,14 @@ def verify_hdl(args: argparse.Namespace) -> int:
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
-        "verify", help="Run the player-facing checks and write qa/verification.json.",
+        "verify", help="运行面向玩家的各项检查并写 qa/verification.json",
         description="Run six player-facing checks and spec. A subset writes a separate report.")
-    parser.add_argument("dir", help="the game package directory")
-    parser.add_argument("--only", help="comma-separated subset of suites to run")
-    parser.add_argument("--details", action="store_true", help="print individual results")
-    parser.add_argument("--profile", default="default", help="default or portfolio")
-    parser.add_argument("--level", help="auto | reviewed (portfolio)")
-    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    parser.add_argument("dir", help="游戏包目录")
+    parser.add_argument("--only", help="要运行的套件子集（逗号分隔）")
+    parser.add_argument("--details", action="store_true", help="打印逐项结果")
+    parser.add_argument("--profile", default="default", help="default｜portfolio")
+    parser.add_argument("--level", help="auto｜reviewed（作品集）")
+    parser.add_argument("--json", action="store_true", help="机器可读输出")
     parser.set_defaults(func=verify_hdl)
 
 

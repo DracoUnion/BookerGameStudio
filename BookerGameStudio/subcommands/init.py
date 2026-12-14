@@ -288,21 +288,21 @@ def init_hdl(args: argparse.Namespace) -> int:
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
-        "init", help="Create a game from a template, or adopt one into a project.",
+        "init", help="从模板创建游戏，或采用到已有项目",
         description=__doc__,
         epilog=f"Templates (--template): {', '.join(GENRE_TEMPLATES)}\n"
                f"Engines (--engine): {', '.join(ENGINES)} (plain is the browser starter)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("dir", nargs="?", help="destination folder for the new game")
-    parser.add_argument("--id", help="lowercase game id / slug")
-    parser.add_argument("--title", help="human title")
-    parser.add_argument("--title-zh", help="Simplified Chinese title")
-    parser.add_argument("--template", choices=GENRE_TEMPLATES, help="genre template")
-    parser.add_argument("--engine", default="plain", choices=ENGINES, help="engine (default plain)")
-    parser.add_argument("--pack", help="style pack id")
-    parser.add_argument("--theme", help="legacy: theme name")
-    parser.add_argument("--knowledge", help="the learning goal, in one sentence")
-    parser.add_argument("--adopt", action="store_true", help="adopt a template into an existing project")
-    parser.add_argument("--realtime", action="store_true", help="shortcut for --engine realtime")
+    parser.add_argument("dir", nargs="?", help="新游戏的目标文件夹")
+    parser.add_argument("--id", help="小写游戏 id / slug")
+    parser.add_argument("--title", help="人类可读标题")
+    parser.add_argument("--title-zh", help="简体中文标题")
+    parser.add_argument("--template", choices=GENRE_TEMPLATES, help="类型模板")
+    parser.add_argument("--engine", default="plain", choices=ENGINES, help="引擎（默认 plain）")
+    parser.add_argument("--pack", help="风格包 id")
+    parser.add_argument("--theme", help="旧版：主题名")
+    parser.add_argument("--knowledge", help="一句话说明学习目标")
+    parser.add_argument("--adopt", action="store_true", help="将模板采用到已有项目中")
+    parser.add_argument("--realtime", action="store_true", help="--engine realtime 的快捷方式")
     parser.set_defaults(func=init_hdl)

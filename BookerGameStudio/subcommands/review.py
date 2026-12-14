@@ -173,43 +173,43 @@ def _judge(args: argparse.Namespace) -> int:
 
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
-    spec = subparsers.add_parser("spec-check", help="Check the requirements contract.")
+    spec = subparsers.add_parser("spec-check", help="校验需求契约")
     spec.add_argument("dir"); spec.add_argument("--lint", action="store_true"); spec.add_argument("--json", action="store_true")
     spec.set_defaults(func=spec_check)
 
-    bid = subparsers.add_parser("build-id", help="Print playable identity for an evidence record.")
+    bid = subparsers.add_parser("build-id", help="输出可玩构建身份（用于证据记录）")
     bid.add_argument("dir"); bid.add_argument("--json", action="store_true")
     bid.set_defaults(func=build_id)
 
-    psum = subparsers.add_parser("playtest-summary", help="Summarize a first-play diagnostic session.")
+    psum = subparsers.add_parser("playtest-summary", help="汇总一场首玩诊断会话")
     psum.add_argument("session"); psum.add_argument("--json", action="store_true")
     psum.set_defaults(func=playtest_summary)
 
-    bp = subparsers.add_parser("blind-pack", help="Prepare an isolated normal-play review.")
+    bp = subparsers.add_parser("blind-pack", help="准备一场隔离的常规游玩评审")
     bp.add_argument("dir"); bp.add_argument("--out"); bp.set_defaults(func=blind_pack)
 
-    bi = subparsers.add_parser("blind-import", help="Import the bound playtest and screenshots.")
+    bi = subparsers.add_parser("blind-import", help="导入绑定的试玩记录与截图")
     bi.add_argument("pack"); bi.add_argument("dir"); bi.set_defaults(func=blind_import)
 
-    tr = subparsers.add_parser("trust", help="Approve reviewed local policies for verification.")
+    tr = subparsers.add_parser("trust", help="批准已审查的本地策略用于校验")
     tr.add_argument("dir"); tr.add_argument("--policy"); tr.add_argument("--list", action="store_true")
     tr.add_argument("--revoke", action="store_true"); tr.add_argument("--json", action="store_true")
     tr.set_defaults(func=trust)
 
-    content = subparsers.add_parser("content", help="Validate authored levels and content packs.")
+    content = subparsers.add_parser("content", help="校验编写的关卡与内容包")
     content.add_argument("sub", nargs="?", default="check", choices=["check"])
     content.add_argument("dir"); content.add_argument("--json", action="store_true")
     content.set_defaults(func=content_check)
 
-    jg = subparsers.add_parser("judge", help="Score a build's stills vs a question via OpenAIClient (real call).")
+    jg = subparsers.add_parser("judge", help="经 OpenAIClient 对构建截图按问题打分（真实调用）")
     jg.add_argument("dir"); jg.add_argument("--image", action="append")
     jg.add_argument("--prompt"); jg.add_argument("--json", action="store_true")
     jg.set_defaults(func=_judge)
 
     for cmd in ("validate", "playtest", "checkpoint", "shots", "record", "replay", "export", "showcase", "edit"):
-        p = subparsers.add_parser(cmd, help=f"Browser-gated action: {cmd}.")
+        p = subparsers.add_parser(cmd, help=f"浏览器门控动作：{cmd}")
         p.add_argument("dir", nargs="?")
-        p.add_argument("extra", nargs="?", help="second positional (e.g. checkpoint target, replay file)")
+        p.add_argument("extra", nargs="?", help="第二个位置参数（如 checkpoint 目标、replay 文件）")
         for flag in ("only", "json", "details", "opening", "art", "round", "seed", "outcome", "lang", "format", "out", "level", "preview", "target", "greybox"):
             p.add_argument(f"--{flag}")
         p.set_defaults(func=_simple(cmd, f"bgs {cmd} needs the package's browser"))

@@ -99,14 +99,14 @@ def next_hdl(args: argparse.Namespace) -> int:
 
 
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
-    p = subparsers.add_parser("start", help="Start a game from the person's exact words.")
+    p = subparsers.add_parser("start", help="按用户原话启动一个游戏")
     p.add_argument("dir"); p.add_argument("request", nargs="*")
     p.add_argument("--lang"); p.add_argument("--again", action="store_true")
-    p.add_argument("-rf", "--reference", help="reference material file; its content is sent with the request to the model")
+    p.add_argument("-rf", "--reference", help="参考素材文件；其内容会随请求一起发给模型")
     p.add_argument("--polish-scope"); p.add_argument("--polish-from"); p.add_argument("--json", action="store_true")
     p.set_defaults(func=start_hdl)
 
-    p = subparsers.add_parser("next", help="Print what to do next in a bgs start project.")
+    p = subparsers.add_parser("next", help="给出 bgs start 项目下一步该做什么")
     p.add_argument("dir"); p.add_argument("--delivered")
     p.add_argument("--classroom-export"); p.add_argument("--classroom-link")
     p.add_argument("--preview", action="store_true"); p.add_argument("--json", action="store_true")
