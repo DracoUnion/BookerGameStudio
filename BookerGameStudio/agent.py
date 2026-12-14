@@ -19,7 +19,7 @@ import os
 from typing import List
 
 from . import pmt
-from .util import UsageError, ext_cont_block, render
+from .util import UsageError, ext_code_block, ext_cont_block, render
 
 
 class Agent:
@@ -111,6 +111,46 @@ class Agent:
             return self._openai_client().call_vlm_multi_retry(
                 list(images), prompt, self._vision_model(), self.args,
                 parse_output=ext_cont_block)
+        except LLMError as error:
+            raise UsageError(f"model call failed: {error}")
+
+    def review(self, spec: str, images: List[bytes] = (), question: str | None = None) -> str:
+        """Independent review of the build material; unwrapped text.
+
+        Text-only review uses the chat model; if stills are attached, the vision
+        model reviews them (used by ``bgs session review --run`` / ``art-review``).
+        """
+        prompt = question or render(pmt.SESSION_REVIEW_PMT, spec=spec)
+        from .openai import LLMError
+        client = self._openai_client()
+        try:
+            if images:
+                return client.call_vlm_multi_retry(list(images), prompt, self._vision_model(),
+                                                  self.args, parse_output=ext_cont_block)
+            return client.ask_chatgpt_retry(prompt, self._text_model(), self.args,
+                                            parse_output=ext_cont_block)
+        except LLMError as error:
+            raise UsageError(f"model call failed: {error}")
+
+    def draft_bible(self, info: str) -> dict:
+        """Draft an art-bible JSON object from the game info; retries on bad JSON."""
+        import json as _json
+        prompt = render(pmt.ART_BIBLE_DRAFT_PMT, info=info)
+
+        def _parse(ans: str) -> dict:
+            block = ext_code_block(ans) or ans
+            return _json.loads(block)
+
+        from .openai import LLMError
+        try:
+            return self._openai_client().call_llm_retry(
+                prompt, self._text_model(), parse_output=_parse,
+                retry=getattr(self.args, "retry", 10), temp=getattr(self.args, "temp", None),
+                top_p=getattr(self.args, "top_p", None),
+                frequency_penalty=getattr(self.args, "frequency_penalty", None),
+                presence_penalty=getattr(self.args, "presence_penalty", None),
+                max_tokens=getattr(self.args, "max_tokens", None),
+                extra_body=getattr(self.args, "extra_body", None))
         except LLMError as error:
             raise UsageError(f"model call failed: {error}")
 

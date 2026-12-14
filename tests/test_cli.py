@@ -404,3 +404,32 @@ def test_start_with_reference(tmp_path, monkeypatch) -> None:
     assert code == 0
     assert (pkg_dir / "design" / "llm-design.md").is_file()
     assert "design brief body" in (pkg_dir / "design" / "llm-design.md").read_text(encoding="utf-8")
+
+
+def test_session_review_run(tmp_path, monkeypatch) -> None:
+    pkg_dir = tmp_path / "g"
+    run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
+    _patch_sdk(monkeypatch, content="design brief body\n[content] review passes [/content]")
+    code, out = run(["-ST", "-k", "KEY", "-m", "gpt-4o", "session", "review", str(pkg_dir), "--run"])
+    assert code == 0
+    assert "review passes" in (pkg_dir / "qa" / "sessions" / "review" / "review.md").read_text(encoding="utf-8")
+
+
+def test_art_bible_draft(tmp_path, monkeypatch) -> None:
+    pkg_dir = tmp_path / "g"
+    run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
+    _patch_sdk(monkeypatch, content='{"title":"Croissant","about":"bakery","look":"warm","palette":["#fff","#000"],"do":["x"],"avoid":["y"]}')
+    code, out = run(["-ST", "-k", "KEY", "-m", "gpt-4o", "art", "bible", str(pkg_dir), "--draft"])
+    assert code == 0
+    assert '"Croissant"' in (pkg_dir / "design" / "art-bible.json").read_text(encoding="utf-8")
+
+
+def test_write_image_uses_real_extension(tmp_path) -> None:
+    from BookerGameStudio.util import write_image
+    jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 32  # JPEG SOI magic
+    out = write_image(tmp_path / "art-raw" / "shot.png", jpeg)
+    assert out.endswith(".jpg"), out
+    assert (tmp_path / "art-raw" / "shot.jpg").read_bytes() == jpeg
+    # unknown magic keeps the requested extension
+    out2 = write_image(tmp_path / "art-raw" / "k.png", b"PNGDATA")
+    assert out2.endswith(".png"), out2

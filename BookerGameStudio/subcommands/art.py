@@ -20,6 +20,7 @@ from ..util import (
     UsageError,
     read_json_optional,
     safe_mkdir,
+    write_image,
     write_json,
     write_text,
 )
@@ -45,6 +46,21 @@ _BIBLE_TEMPLATE = {
 def _art_bible(args: argparse.Namespace) -> int:
     pkg = load_package(Path(args.dir or ".").resolve())
     bible_path = pkg.path("design", "art-bible.json")
+    if getattr(args, "draft", False):
+        info = (f"title: {pkg.manifest.get('title') or pkg.manifest.get('id')}\n"
+                f"about / knowledgeGoal: {pkg.manifest.get('knowledgeGoal', '')}\n"
+                f"domain: {pkg.domain}\n"
+                f"playerCapability: {pkg.manifest.get('playerCapability', '')}\n"
+                f"genre: {pkg.manifest.get('genre', '')}")
+        from ..agent import Agent
+        try:
+            data = Agent(args).draft_bible(info)
+        except (UsageError, ValueError) as error:
+            print(f"bgs: {error}")
+            return EXIT_FAIL
+        write_json(bible_path, {**_BIBLE_TEMPLATE, **data})
+        print(f"drafted {bible_path.name} via the model — review it and fill any gaps")
+        return EXIT_PASS
     if not bible_path.is_file():
         title = (pkg.manifest.get("title") or pkg.manifest.get("id"))
         write_json(bible_path, {**_BIBLE_TEMPLATE, "title": title,
@@ -177,8 +193,7 @@ def _art_gen(args: argparse.Namespace) -> int:
     from ..agent import Agent
     out = pkg.path("design", "art-raw", f"{name}.png")
     blob = Agent(args).generate_image(prompt, size="1536x1024")
-    safe_mkdir(out.parent)
-    out.write_bytes(blob)
+    out = write_image(out, blob)
     print(f"✓ {out} ({len(blob)} bytes) — then `bgs art add <dir> {out} --as {name}`")
     return EXIT_PASS
 
@@ -233,8 +248,7 @@ def _art_make_image(args: argparse.Namespace) -> int:
     suffix = "-cutout" if kind == "cutout" else ""
     out = pkg.path("design", "art-raw", f"{name}{suffix}.png")
     blob = Agent(args).generate_image(prompt, size="1024x1024")
-    safe_mkdir(out.parent)
-    out.write_bytes(blob)
+    out = write_image(out, blob)
     print(f"✓ {out} ({len(blob)} bytes)")
     return EXIT_PASS
 
@@ -271,8 +285,7 @@ def _art_derive(args: argparse.Namespace) -> int:
     from ..agent import Agent
     out = pkg.path("design", "art-raw", f"{name}.png")
     blob = Agent(args).derive_image(prompt, [ref_img], size="1024x1024")
-    safe_mkdir(out.parent)
-    out.write_bytes(blob)
+    out = write_image(out, blob)
     print(f"✓ {out} ({len(blob)} bytes, derived from {Path(ref).name})")
     return EXIT_PASS
 
@@ -318,7 +331,7 @@ def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     sub = parser.add_subparsers(dest="action", required=True)
 
     sub.add_parser("recipes", help="List the generated-art recipes").set_defaults(action="recipes")
-    p = sub.add_parser("bible", help="Write or check the art bible"); p.add_argument("dir", nargs="?"); p.set_defaults(action="bible")
+    p = sub.add_parser("bible", help="Write, draft (model), or check the art bible"); p.add_argument("dir", nargs="?"); p.add_argument("--draft", action="store_true", help="draft the art bible with the model from the game's metadata"); p.set_defaults(action="bible")
     p = sub.add_parser("prompt", help="Build a prompt from the art bible"); p.add_argument("dir"); p.add_argument("recipe")
     p.add_argument("--name"); p.add_argument("--scene"); p.add_argument("--cols"); p.add_argument("--rows"); p.set_defaults(action="prompt")
     p = sub.add_parser("tier", help="Show which art routes this machine can run"); p.add_argument("dir", nargs="?"); p.add_argument("--json", action="store_true"); p.set_defaults(action="tier")

@@ -148,6 +148,32 @@ def status_icon(status: str) -> str:
     }.get(status, "·")
 
 
+def image_ext(data: bytes) -> str | None:
+    """Guess the image extension from the magic bytes, or ``None`` if unknown."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return ".png"
+    if data[:3] == b"\xff\xd8\xff":
+        return ".jpg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    if data[:4] == b"II*\x00" or data[:4] == b"MM\x00*":
+        return ".tiff"
+    if data[:4] == b"\x89PNG" or (data[:2] == b"BM"):
+        return ".png" if data[:4] == b"\x89PNG" else ".bmp"
+    return None
+
+
+def write_image(path, blob: bytes) -> str:
+    """Write image *blob* to *path*, fixing/adding the extension from its magic bytes."""
+    out = Path(path)
+    ext = image_ext(blob)
+    if ext and out.suffix.lower() != ext:
+        out = out.with_suffix(ext)
+    safe_mkdir(out.parent)
+    out.write_bytes(blob)
+    return str(out)
+
+
 def suite_not_run(message: str, *, reason: str = "not_installed", **details: Any) -> dict[str, Any]:
     """Build a NOT_RUN suite result (a gate could not be satisfied)."""
     payload = {

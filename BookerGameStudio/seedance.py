@@ -80,6 +80,24 @@ def _image_size(ratio: str, resolution: str) -> str:
     return table.get(ratio, table['16:9'])
 
 
+def _ark_error_msg(resp) -> str:
+    """从方舟/网关错误响应里提取可读原因（error.code/message / api_error_*）。"""
+    try:
+        data = resp.json()
+    except Exception:
+        return resp.text[:500]
+    if not isinstance(data, dict):
+        return str(data)[:500]
+    err = data.get('error') or {}
+    if isinstance(err, dict) and (err.get('message') or err.get('code')):
+        return f"{err.get('code', '')}: {err.get('message', '')}".strip(': ')
+    if data.get('api_error_message'):
+        return f"{data.get('api_error_code', '')}: {data['api_error_message']}".strip(': ')
+    if data.get('message'):
+        return str(data['message'])
+    return str(data)[:500]
+
+
 def _to_image_ref(path_or_url: str) -> str:
     """把图片入参规范为方舟可接受的引用：URL / asset:// / data URI / 本地文件转 data URI。"""
     s = (path_or_url or '').strip()
@@ -197,7 +215,7 @@ class SeedanceClient:
         self._check(resp, '创建图生视频任务失败')
         task_id = resp.json().get('id')
         if not task_id:
-            raise SeedanceError(f'图生视频响应中无任务 id：{resp.text[:500]}')
+            raise SeedanceError(f'图生视频响应中无任务 id：{_ark_error_msg(resp)}')
         return task_id
 
     def wait_video_task(self, task_id: str, timeout: Optional[int] = None,

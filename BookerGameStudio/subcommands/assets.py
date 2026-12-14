@@ -18,6 +18,7 @@ from ..util import (
     UsageError,
     read_json_optional,
     safe_mkdir,
+    write_image,
 )
 
 #: Generation providers the original ships, keyed by the env var that configures them.
@@ -112,8 +113,7 @@ def _assets_gen(args: argparse.Namespace) -> int:
     size = getattr(args, "size", None) or "1024x1024"
     model = getattr(args, "tti_model", None) or getattr(args, "model", None)
     blob = Agent(args).generate_image(prompt, size)
-    safe_mkdir(out.parent)
-    out.write_bytes(blob)
+    out = write_image(out, blob)
     print(json.dumps({"file": str(out), "model": model, "size": size, "bytes": len(blob)}, indent=2)
           if getattr(args, "json", False) else f"✓ {out} ({len(blob)} bytes, {model})")
     return EXIT_PASS

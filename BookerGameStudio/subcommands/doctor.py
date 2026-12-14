@@ -42,7 +42,7 @@ def doctor_hdl(args: argparse.Namespace) -> int:
 
     all_hosts = _host_report(None)  # availability for every host
     reviewer_ok = any(h["review"] and h["installed"] for h in all_hosts.values())
-    report["hosts"] = _host_report(args.host)
+    report["hosts"] = _host_report(args.host_id)
 
     report["ok"] = (not args.require_browser or report["browser"]["ok"]) and \
                    (not args.require_cli_reviewer or reviewer_ok)
@@ -66,7 +66,7 @@ def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
         "doctor", help="Check the workspace, package browser and installed hosts.",
         description="Check the current workspace, the package browser and installed host entries.")
     parser.add_argument("dir", nargs="?", help="an optional package directory to inspect")
-    parser.add_argument("--host", help="require this review host id")
+    parser.add_argument("--host", dest="host_id", help="require this review host id")
     parser.add_argument("--require-browser", action="store_true", help="require the browser gate to pass")
     parser.add_argument("--require-cli-reviewer", action="store_true", help="require an automated reviewer")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
