@@ -53,7 +53,7 @@ def start_hdl(args: argparse.Namespace) -> int:
         if args.again:
             print(f"started a second {game_id} game on the same topic")
             return EXIT_PASS
-        flow = json.loads(_flow_path(dest).read_text()) if _flow_path(dest).exists() else {"current": STEPS[0]}
+        flow = json.loads(_flow_path(dest).read_text(encoding="utf-8")) if _flow_path(dest).exists() else {"current": STEPS[0]}
         print(f"existing project: current step {flow.get('current')}")
         return EXIT_PASS
     if args.reference:
@@ -74,7 +74,7 @@ def next_hdl(args: argparse.Namespace) -> int:
     flow_file = _flow_path(root)
     if not flow_file.is_file():
         raise UsageError(f"not a bgs start project (missing production/flow.json): {root}")
-    flow = json.loads(flow_file.read_text())
+    flow = json.loads(flow_file.read_text(encoding="utf-8"))
     current = flow.get("current", STEPS[0])
     if args.delivered is not None:
         idx = STEPS.index(current) if current in STEPS else 0

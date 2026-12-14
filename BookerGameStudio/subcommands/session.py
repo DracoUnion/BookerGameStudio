@@ -54,7 +54,7 @@ def _review(args: argparse.Namespace, kind: str, pkg, host: str) -> int:
     out.write_text(verdict + "\n", encoding="utf-8")
     (out.parent / f"{kind}.verdict.json").write_text(json.dumps(
         {"kind": kind, "host": host, "game": pkg.manifest["id"],
-         "status": "REVIEWED", "report": str(out.relative_to(pkg.root))}, indent=2))
+         "status": "REVIEWED", "report": str(out.relative_to(pkg.root))}, indent=2), encoding="utf-8")
     print(f"report:  {out.relative_to(pkg.root)}")
     print(verdict)
     return EXIT_PASS
@@ -81,7 +81,7 @@ Run with: bgs session {kind} {pkg.root.name} --run [--image <shot.png> ...] [--p
 """
     write_text(prompt, brief)
     ticket.write_text(json.dumps({"kind": kind, "host": host, "game": pkg.manifest["id"],
-                                  "prompt": str(prompt.relative_to(pkg.root))}, indent=2))
+                                  "prompt": str(prompt.relative_to(pkg.root))}, indent=2), encoding="utf-8")
     print(f"prompt:  {prompt.relative_to(pkg.root)}")
     print(f"ticket:  {ticket.name}")
     print(f"command: bgs session {kind} <dir> --run [--image ...] to run the model review now")

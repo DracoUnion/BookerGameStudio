@@ -67,7 +67,7 @@ def _art_bible(args: argparse.Namespace) -> int:
                                  "about": pkg.manifest.get("knowledgeGoal", "")})
         print(f"wrote {bible_path.name}: fill every field, then run bgs art bible again")
         return EXIT_FAIL
-    bible = json.loads(bible_path.read_text())
+    bible = json.loads(bible_path.read_text(encoding="utf-8"))
     problems = [f"empty field {k}" for k in ("title", "look") if not str(bible.get(k, "")).strip()]
     if len(bible.get("palette", [])) < 2:
         problems.append("palette needs at least two colours")
@@ -186,7 +186,7 @@ def _art_gen(args: argparse.Namespace) -> int:
         raise UsageError("bgs art gen <dir> --as <prompt-name> [--prompt \"...\"]")
     prompt_file = pkg.path("design", "art-prompts", f"{name}.txt")
     prompt = (getattr(args, "prompt", None) or
-              (prompt_file.read_text().strip() if prompt_file.is_file() else "")).strip()
+              (prompt_file.read_text(encoding="utf-8").strip() if prompt_file.is_file() else "")).strip()
     if not prompt:
         raise UsageError(f"no prompt for {name!r}: build it with `bgs art prompt <dir> {name}` first")
 

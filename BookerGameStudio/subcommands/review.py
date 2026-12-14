@@ -166,7 +166,7 @@ def _judge(args: argparse.Namespace) -> int:
     verdict = Agent(args).judge(raws, prompt or None)
     out = pkg.root / "qa" / "visual-judge.txt"
     safe_mkdir(out.parent)
-    out.write_text(verdict + "\n")
+    out.write_text(verdict + "\n", encoding="utf-8")
     print(json.dumps({"model": model, "verdict": verdict, "report": str(out)}, indent=2)
           if args.json else verdict)
     return EXIT_PASS
