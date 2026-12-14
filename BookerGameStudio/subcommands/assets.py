@@ -106,27 +106,12 @@ def _assets_gen(args: argparse.Namespace) -> int:
     if getattr(args, "kind", None) == "video":
         return _assets_gen_video(args, prompt)
 
-    from ..openai import LLMError, OpenAIClient
-    key = getattr(args, "tti_key", None) or getattr(args, "key", None) or os.environ.get("OPENAI_API_KEY")
-    host = getattr(args, "tti_host", None) or getattr(args, "host", None)
-    model = getattr(args, "im", None) or getattr(args, "tti_model", None) or getattr(args, "model", None)
-    if not key:
-        raise UsageError("set -ik/--tti-key (or -k/--key / OPENAI_API_KEY) to generate")
-    if not model:
-        raise UsageError("set -im/--tti-model (or -m/--model) for the image model")
-
-    client = OpenAIClient(api_key=key, base_url=host, stream=False)
+    from ..agent import Agent
     out = Path(getattr(args, "out", None) or
                Path(getattr(args, "target", None) or ".").resolve() / "design" / "art-raw" / "generated.png")
     size = getattr(args, "size", None) or "1024x1024"
-    try:
-        blob = client.call_tti_retry(prompt, model, size, nothrow=False)
-    except LLMError as error:
-        print(f"bgs: {error}")
-        return EXIT_FAIL
-    if blob is None:
-        print("bgs: image generation failed")
-        return EXIT_FAIL
+    model = getattr(args, "tti_model", None) or getattr(args, "model", None)
+    blob = Agent(args).generate_image(prompt, size)
     safe_mkdir(out.parent)
     out.write_bytes(blob)
     print(json.dumps({"file": str(out), "model": model, "size": size, "bytes": len(blob)}, indent=2)
@@ -136,22 +121,11 @@ def _assets_gen(args: argparse.Namespace) -> int:
 
 def _assets_gen_video(args: argparse.Namespace, prompt: str) -> int:
     """Text-to-video via ``SeedanceClient`` (``-sk/-sh/-sm`` globals)."""
-    from ..seedance import SeedanceAuthError, SeedanceError, create_client_from_args
-    try:
-        client = create_client_from_args(args)
-    except SeedanceAuthError as error:
-        raise UsageError(str(error))
+    from ..agent import Agent
     out = Path(getattr(args, "out", None) or
                Path(getattr(args, "target", None) or ".").resolve() / "design" / "art-raw" / "generated.mp4")
-    try:
-        task_id = client.create_video_task(prompt, duration=int(getattr(args, "seconds", None) or 8))
-        video_url = client.wait_video_task(task_id)
-        downloaded = client.download_video(video_url, str(out))
-    except SeedanceError as error:
-        print(f"bgs: {error}")
-        return EXIT_FAIL
-    finally:
-        client.close()
+    duration = int(getattr(args, "seconds", None) or 8)
+    downloaded = Agent(args).generate_video(prompt, duration=duration, out_path=out)
     print(json.dumps({"file": str(downloaded), "provider": "seedance"}, indent=2)
           if getattr(args, "json", False) else f"✓ {downloaded} (seedance)")
     return EXIT_PASS

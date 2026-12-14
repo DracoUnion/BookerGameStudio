@@ -118,8 +118,10 @@ BookerGameStudio/
   __init__.py        # 包元信息 + HARNESS_DIR
   util.py            # 通用助手（I/O、哈希、模板、退出码）
   runtime.py         # 领域层（Package、serve、门控、宿主清单）
+  agent.py           # 所有模型调用的封装：Agent 类，每个大模型/生成调用一个方法（供子命令复用）
   openai.py          # LLM 客户端层（openai SDK，移植自 BookerMarkdownTool）：OpenAIClient
   seedance.py        # 视频客户端（requests 直连火山方舟，移植自 BookerAutoVideo）：SeedanceClient
+  pmt.py             # 所有提示词模板（中文，{XXX}_PMT 常量 + {..} 占位符）
   command_meta.py    # 命令表 + help 渲染
   subcommands/       # 每个命令一个模块，各自暴露 reg_subparser
 tests/test_cli.py    # 进程内端到端测试

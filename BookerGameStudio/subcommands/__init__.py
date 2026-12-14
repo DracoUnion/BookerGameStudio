@@ -18,7 +18,7 @@ from importlib import import_module
 
 MODULES: list[str] = [
     "where", "version", "doctor", "registry", "init", "serve", "flow",
-    "verify", "styles", "assets", "art", "agents", "session", "review",
+    "verify", "styles", "assets", "art", "agents", "session", "review", "chat",
     "pack_publish_hub_mod",
 ]
 

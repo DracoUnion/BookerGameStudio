@@ -121,6 +121,20 @@ def render(template: str, **kwargs: str) -> str:
     return template.format(**kwargs)
 
 
+def ext_cont_block(text: str, tag: str = "content") -> str:
+    """Extract the inner text of ``[tag]...[/tag]``; fall back to the raw text."""
+    import re as _re
+    m = _re.search(rf"\[{re.escape(tag)}\]\s*([\s\S]*?)\s*\[/{re.escape(tag)}\]", text)
+    return (m.group(1).strip() if m else text.strip())
+
+
+def ext_code_block(text: str, lang: str | None = None) -> str | None:
+    """Extract the first ```...``` fenced block's body, or None if absent."""
+    pat = rf"```{re.escape(lang) if lang else '[a-zA-Z0-9_-]*'}\n?([\s\S]*?)```"
+    m = re.search(pat, text)
+    return m.group(1).strip() if m else None
+
+
 def relpath(path: Path | str, start: Path | str | None = None) -> str:
     try:
         return str(Path(path).relative_to(Path(start) if start else Path.cwd()))

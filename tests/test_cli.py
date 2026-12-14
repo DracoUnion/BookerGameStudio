@@ -208,6 +208,40 @@ def test_art_gen_ok(tmp_path, monkeypatch) -> None:
     assert (pkg_dir / "design" / "art-raw" / "keyart.png").is_file()
 
 
+def test_openai_call_iti(monkeypatch) -> None:
+    _patch_sdk(monkeypatch)
+    client = bgs_openai.OpenAIClient(api_key="k", base_url="https://api.test/v1", stream=False)
+    assert client.call_iti("restyle", "gpt-image-1", [b"REF"]) == b"PNGDATA"
+
+
+def test_art_derive_ok(tmp_path, monkeypatch) -> None:
+    pkg_dir = tmp_path / "g"
+    run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
+    ref = _valid_png(tmp_path, "ref.png")
+    _patch_sdk(monkeypatch)
+    code, out = run(["-k", "KEY", "-m", "gpt-image-1", "art", "derive", str(pkg_dir),
+                     "--as", "backdrop", "--prompt", "wider sky", "--image", str(ref)])
+    assert code == 0 and "backdrop.png" in out
+    assert (pkg_dir / "design" / "art-raw" / "backdrop.png").is_file()
+
+
+def test_judge_ok(tmp_path, monkeypatch) -> None:
+    pkg_dir = tmp_path / "g"
+    run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
+    still = _valid_png(tmp_path, "a.png")
+    _patch_sdk(monkeypatch, content="score 8; tighten lighting")
+    code, out = run(["-ST", "-k", "KEY", "-vm", "vis", "judge", str(pkg_dir),
+                     "--image", str(still)])
+    assert code == 0 and "score 8" in out
+    assert (pkg_dir / "qa" / "visual-judge.txt").is_file()
+
+
+def test_chat_tool_loop_cli(tmp_path, monkeypatch) -> None:
+    _patch_sdk(monkeypatch, content="done")
+    code, out = run(["-ST", "-k", "KEY", "-m", "gpt-4", "chat", "summarize the project"])
+    assert code == 0 and "done" in out
+
+
 
 def run(args: list[str], cwd: Path | None = None) -> tuple[int, str]:
     """Run the CLI and capture (exit_code, stdout)."""
@@ -337,3 +371,36 @@ def test_playtest_summary(tmp_path: Path) -> None:
     code, out = run(["playtest-summary", str(s)])
     data = json.loads(out)
     assert data["events"] == 2 and data["ended"] is True
+
+
+def test_pmt_render_and_cont_block() -> None:
+    from BookerGameStudio import pmt
+    from BookerGameStudio.util import render, ext_cont_block
+    out = render(pmt.DESIGN_BRIEF_PMT, request="r", reference="x")
+    assert "{request}" not in out and "r" in out and "x" in out
+    assert ext_cont_block("[content] hello\nworld [/content]") == "hello\nworld"
+    assert ext_cont_block("no markers here") == "no markers here"
+
+
+def test_agent_design_brief(monkeypatch) -> None:
+    from argparse import Namespace
+    from BookerGameStudio.agent import Agent
+    _patch_sdk(monkeypatch, content="design brief body")
+    args = Namespace(model="gpt-4o", key="KEY", host=None, no_stream=True, retry=3,
+                     temp=1, top_p=None, frequency_penalty=None, presence_penalty=None,
+                     max_tokens=None, extra_body=None, read_timeout=120, conn_timeout=60,
+                     repetition_regex="", no_think=False)
+    text = Agent(args).design_brief("a sorting game", "reference text")
+    assert text == "design brief body"
+
+
+def test_start_with_reference(tmp_path, monkeypatch) -> None:
+    pkg_dir = tmp_path / "g"
+    ref = tmp_path / "ref.txt"
+    ref.write_text("seafood spoilage bacteria")
+    _patch_sdk(monkeypatch, content="design brief body")
+    code, out = run(["-ST", "-k", "KEY", "-m", "gpt-4o", "start", str(pkg_dir),
+                     "食品保鲜游戏", "-rf", str(ref)])
+    assert code == 0
+    assert (pkg_dir / "design" / "llm-design.md").is_file()
+    assert "design brief body" in (pkg_dir / "design" / "llm-design.md").read_text(encoding="utf-8")

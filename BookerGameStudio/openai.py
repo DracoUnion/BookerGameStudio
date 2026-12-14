@@ -404,10 +404,18 @@ def str_str_map_schema(desc: str) -> Dict[str, Any]:
 
 
 class ToolsMixin:
-    """Standard tool_* methods + OpenAI function definitions (stdlib subset)."""
+    """Standard tool_* methods + OpenAI function definitions (stdlib subset).
+
+    Provides workspace read/list helpers so the open tool loop
+    (``call_llm_with_toolcall_retry``) can act on the current project.
+    """
 
     _TOOL_PARAMS: Dict[str, Dict[str, Any]] = {
         "tool_print": params_schema(required=["text"], text=base_schema("string", "要打印的信息")),
+        "tool_read_file": params_schema(required=["path"],
+                                            path=base_schema("string", "项目内相对路径")),
+        "tool_list_files": params_schema(required=[],
+                                         pattern=base_schema("string", "可选的文件名通配过滤")),
         "tool_finish": params_schema(),
     }
 
@@ -417,6 +425,18 @@ class ToolsMixin:
     def tool_print(self, text: str):
         print(text)
         return True
+
+    def tool_read_file(self, path: str):
+        """Read a text file under the project dir (``pj_dir``)."""
+        from pathlib import Path as _Path
+        return (_Path(self.pj_dir) / path).read_text(encoding="utf-8")
+
+    def tool_list_files(self, pattern: str = ""):
+        """List files under the project dir, optionally filtered by a glob."""
+        import fnmatch
+        import os as _os
+        entries = _os.listdir(self.pj_dir)
+        return sorted(fnmatch.filter(entries, pattern)) if pattern else sorted(entries)
 
     def tool_finish(self):
         """End the tool loop."""

@@ -145,6 +145,33 @@ def _simple(cmd: str, detail: str = ""):
     return hdl
 
 
+def _judge(args: argparse.Namespace) -> int:
+    """Score a build's stills via the vision model (real call)."""
+    pkg = load_package(Path(args.dir).resolve())
+    images = list(getattr(args, "image", None) or [])
+    if not images:
+        images = [str(s) for s in sorted((pkg.root / "qa" / "shots").glob("*.png"))]
+    if not images:
+        raise UsageError("bgs judge <dir> --image <still.png> ... (or run `bgs shots` first)")
+    prompt = (getattr(args, "prompt", None) or "").strip()
+    raws = []
+    for p in images:
+        blob = Path(p).read_bytes()
+        if blob:
+            raws.append(blob)
+    if not raws:
+        raise UsageError("no non-empty stills to judge")
+    from ..agent import Agent
+    model = getattr(args, "vmodel", None) or getattr(args, "model", None)
+    verdict = Agent(args).judge(raws, prompt or None)
+    out = pkg.root / "qa" / "visual-judge.txt"
+    safe_mkdir(out.parent)
+    out.write_text(verdict + "\n")
+    print(json.dumps({"model": model, "verdict": verdict, "report": str(out)}, indent=2)
+          if args.json else verdict)
+    return EXIT_PASS
+
+
 def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     spec = subparsers.add_parser("spec-check", help="Check the requirements contract.")
     spec.add_argument("dir"); spec.add_argument("--lint", action="store_true"); spec.add_argument("--json", action="store_true")
@@ -174,7 +201,12 @@ def reg_subparser(subparsers: argparse._SubParsersAction) -> None:
     content.add_argument("dir"); content.add_argument("--json", action="store_true")
     content.set_defaults(func=content_check)
 
-    for cmd in ("validate", "playtest", "checkpoint", "shots", "record", "judge", "replay", "export", "showcase", "edit"):
+    jg = subparsers.add_parser("judge", help="Score a build's stills vs a question via OpenAIClient (real call).")
+    jg.add_argument("dir"); jg.add_argument("--image", action="append")
+    jg.add_argument("--prompt"); jg.add_argument("--json", action="store_true")
+    jg.set_defaults(func=_judge)
+
+    for cmd in ("validate", "playtest", "checkpoint", "shots", "record", "replay", "export", "showcase", "edit"):
         p = subparsers.add_parser(cmd, help=f"Browser-gated action: {cmd}.")
         p.add_argument("dir", nargs="?")
         p.add_argument("extra", nargs="?", help="second positional (e.g. checkpoint target, replay file)")
