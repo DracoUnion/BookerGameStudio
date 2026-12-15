@@ -433,3 +433,63 @@ def test_write_image_uses_real_extension(tmp_path) -> None:
     # unknown magic keeps the requested extension
     out2 = write_image(tmp_path / "art-raw" / "k.png", b"PNGDATA")
     assert out2.endswith(".png"), out2
+
+
+def test_flow_stage_detection(tmp_path) -> None:
+    from BookerGameStudio.subcommands import flow as flow_mod
+    d = tmp_path / "proj"
+    d.mkdir()
+    flow_mod._ensure_dirs(d)
+    (d / "ga.json").write_text('{"id":"proj","entry":"game/index.html"}', encoding="utf-8")
+    # No kickoff yet → ask
+    assert flow_mod._stage_status(d) == "ask"
+    # kickoff without answer → still ask
+    (d / "design" / "kickoff.json").write_text('{"answer": ""}', encoding="utf-8")
+    assert flow_mod._stage_status(d) == "ask"
+    # kickoff answered but no concept-scores → concept
+    (d / "design" / "kickoff.json").write_text('{"answer": "learn fractions"}', encoding="utf-8")
+    assert flow_mod._stage_status(d) == "concept"
+    # concept-scores present but no pick → pick
+    (d / "design" / "concept-scores.json").write_text("{}", encoding="utf-8")
+    assert flow_mod._stage_status(d) == "pick"
+    # concept-pick present, art-bible missing → art
+    (d / "design" / "concept-pick.json").write_text("{}", encoding="utf-8")
+    assert flow_mod._stage_status(d) == "art"
+    # art-bible present but default index.html → template
+    (d / "design" / "art-bible.json").write_text("{}", encoding="utf-8")
+    (d / "game" / "index.html").write_text("Fox Bakery", encoding="utf-8")
+    assert flow_mod._stage_status(d) == "template"
+    # index.html replaced → slice
+    (d / "game" / "index.html").write_text("<h1>Fractions</h1>", encoding="utf-8")
+    assert flow_mod._stage_status(d) == "slice"
+
+
+def test_flow_next_run_executes_stage(tmp_path, monkeypatch) -> None:
+    import BookerGameStudio.agent as agent_mod
+
+    # Start a project with the kickoff already answered → current stage is concept.
+    d = tmp_path / "g"
+    with contextlib.redirect_stdout(io.StringIO()):
+        run(["start", str(d), "measure and compare fractions with play"])
+    (d / "design" / "kickoff.json").write_text(
+        '{"answer": "learn fractions by halving shapes"}', encoding="utf-8")
+
+    calls = {}
+
+    class FakeAgent:
+        def __init__(self, args):
+            pass
+
+        def chat(self, prompt, tools):
+            calls["prompt"] = prompt
+            calls["tools"] = sorted(tools.get_tool_dict())
+            return "concepts written"
+
+    monkeypatch.setattr(agent_mod, "Agent", FakeAgent)
+    code, outstr = run(["next", str(d), "--run"])
+    assert code == 0
+    assert "call_llm_with_toolcall_retry" in outstr
+    # the tool loop got all four base tools + the new write tool
+    assert set(calls["tools"]) == {"tool_print", "tool_read_file", "tool_write_file",
+                                  "tool_list_files", "tool_finish"}
+    assert "concept" in calls["prompt"]
