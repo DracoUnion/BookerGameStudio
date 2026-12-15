@@ -9,7 +9,7 @@ from .runtime import STUDIO_ROLES
 
 # name -> (usage, description, flags, prerequisites)
 COMMANDS: dict[str, tuple[str, str, str, str]] = {
-    "help": ("", "显示命令与用法。", "all", ""),
+    "help_cmd": ("", "显示命令与用法。", "all", ""),
     "where": ("", "输出已安装的工具目录。", "", ""),
     "version": ("", "输出 bgs 版本。", "", ""),
     "start": ('<dir> "<request>"',
@@ -59,7 +59,7 @@ COMMANDS: dict[str, tuple[str, str, str, str]] = {
     "env": ("<dir>", "以 JSON Lines 或环回 HTTP 伺服环境。", "http=", "Node.js 与无头游戏规则。"),
     "arena": ("<dir>", "在固定种子或指定 split 上评估策略。",
               "policies= checkpoints= seeds= n= split= scenario= difficulty= json", "Node.js 与无头游戏规则。"),
-    "window": ("<dir>", "找出成功率落在 20–80% success window.", "policy= opponent= n= split= json", "Node.js 与无头游戏规则。"),
+    "window": ("<dir>", "找出成功率落在 20–80%% success window.", "policy= opponent= n= split= json", "Node.js 与无头游戏规则。"),
     "evolve": ("<dir>", "用不相交的训练集与选择集修订策略。",
                "champion= reviser= out= generations= json", "Node.js 与无头游戏规则。"),
     "runcard": ("[<dir>]", "导出行卡与评测证据。", "out= policies= seeds= capability= json", "Node.js 与无头游戏规则。"),
@@ -96,7 +96,7 @@ def render_help(all: bool = False) -> str:
     if all:
         out = ["bgs <命令> [--help]", ""]
         for name in COMMANDS:
-            if name in ("help", "session"):
+            if name in ("help_cmd", "session"):
                 continue
             usage, desc, flags, prereq = COMMANDS[name]
             options = " ".join("--" + f.replace("=", " <v>").replace("*", " <v> (repeatable)")
@@ -116,7 +116,7 @@ def render_help(all: bool = False) -> str:
     out += [_line(n) for n in MAIN if n in COMMANDS]
     out.append("")
     out.append("其余命令几乎不用手敲：``bgs next`` 会在每一步需要时告诉你该用哪条命令。")
-    listed = {"help", "session", *MAIN, *[n for _, ns in HELP_GROUPS for n in ns]}
+    listed = {"help_cmd", "session", *MAIN, *[n for _, ns in HELP_GROUPS for n in ns]}
     rest = [n for n in COMMANDS if n not in listed]
     for title, names in HELP_GROUPS:
         out.append(f"  {title}: {', '.join(n for n in names if n in COMMANDS)}")

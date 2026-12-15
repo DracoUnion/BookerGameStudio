@@ -86,12 +86,14 @@ def build_parser() -> argparse.ArgumentParser:
         description="bgs: the Game-Anything gate CLI (Python port).",
         epilog=render_help(all=False),
         formatter_class=argparse.RawDescriptionHelpFormatter,
+        add_help=False,  # Disable default --help to avoid conflict
     )
     _add_global_llm_args(parser)
     _add_global_seedance_args(parser)
     subparsers = parser.add_subparsers(dest="command")
     register_all(subparsers)
-    help_parser = subparsers.add_parser("help", help="显示命令与用法")
+    # Use "help_cmd" instead of "help" to avoid conflict with --help
+    help_parser = subparsers.add_parser("help_cmd", help="显示命令与用法")
     help_parser.add_argument("--all", action="store_true")
 
     def _help_hdl(a: argparse.Namespace) -> int:
@@ -99,6 +101,9 @@ def build_parser() -> argparse.ArgumentParser:
         return 0
 
     help_parser.set_defaults(func=_help_hdl)
+
+    # Add explicit --help flag to the main parser
+    parser.add_argument("-h", "--help", action="help", help="显示帮助信息")
     return parser
 
 

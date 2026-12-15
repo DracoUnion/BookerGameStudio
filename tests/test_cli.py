@@ -259,10 +259,10 @@ def test_where_and_version(tmp_path: Path) -> None:
 
 
 def test_help_lists_commands() -> None:
-    code, out = run(["help"])
+    code, out = run(["help_cmd"])
     assert code == 0
     assert "verify" in out and "serve" in out and "doctor" in out
-    code, out = run(["help", "--all"])
+    code, out = run(["help_cmd", "--all"])
     assert "art" in out and "assets" in out
 
 

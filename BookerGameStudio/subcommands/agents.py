@@ -18,7 +18,7 @@ from ..util import EXIT_FAIL, EXIT_PASS, UsageError, write_json
 _AGENT_CMDS = {
     "env": "以 JSON Lines 或环回 HTTP 伺服环境。",
     "arena": "在固定种子或指定 split 上评估策略。",
-    "window": "找出成功率落在 20–80% 区间的任务。",
+    "window": "找出成功率落在 20–80%% 区间的任务。",
     "evolve": "用不相交的训练集与选择集修订策略。",
     "wrap": "探测现有浏览器游戏，或为智能体做适配。",
 }
