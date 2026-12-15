@@ -406,14 +406,17 @@ def str_str_map_schema(desc: str) -> Dict[str, Any]:
 class ToolsMixin:
     """Standard tool_* methods + OpenAI function definitions (stdlib subset).
 
-    Provides workspace read/list helpers so the open tool loop
-    (``call_llm_with_toolcall_retry``) can act on the current project.
+    Provides workspace read/list/write helpers so the open tool loop
+    (``call_llm_with_toolcall_retry`) can act on the current project.
     """
 
     _TOOL_PARAMS: Dict[str, Dict[str, Any]] = {
         "tool_print": params_schema(required=["text"], text=base_schema("string", "要打印的信息")),
         "tool_read_file": params_schema(required=["path"],
                                             path=base_schema("string", "项目内相对路径")),
+        "tool_write_file": params_schema(required=["path", "content"],
+                                         path=base_schema("string", "项目内相对路径"),
+                                         content=base_schema("string", "要写入的文本内容")),
         "tool_list_files": params_schema(required=[],
                                          pattern=base_schema("string", "可选的文件名通配过滤")),
         "tool_finish": params_schema(),
@@ -430,6 +433,14 @@ class ToolsMixin:
         """Read a text file under the project dir (``pj_dir``)."""
         from pathlib import Path as _Path
         return (_Path(self.pj_dir) / path).read_text(encoding="utf-8")
+
+    def tool_write_file(self, path: str, content: str):
+        """Write a text file under the project dir (``pj_dir``)."""
+        from pathlib import Path as _Path
+        target = _Path(self.pj_dir) / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        return f"wrote {path}"
 
     def tool_list_files(self, pattern: str = ""):
         """List files under the project dir, optionally filtered by a glob."""
