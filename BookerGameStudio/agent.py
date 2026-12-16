@@ -170,6 +170,14 @@ class Agent:
         except LLMError as error:
             raise UsageError(f"model call failed: {error}")
 
+    def ask_chatgpt_retry(self, prompt: str, model: str, args: argparse.Namespace) -> str:
+        """Direct text completion via OpenAIClient, for agent.py usage."""
+        from .openai import LLMError
+        try:
+            return self._openai_client().ask_chatgpt_retry(prompt, model, args)
+        except LLMError as error:
+            raise UsageError(f"model call failed: {error}")
+
     # ── image calls (OpenAIClient) ──────────────────────────
     def generate_image(self, prompt: str, size: str = "1024x1024") -> bytes:
         """Text-to-image via call_tti; returns PNG bytes."""

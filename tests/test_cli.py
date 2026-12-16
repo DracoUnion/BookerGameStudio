@@ -493,3 +493,5 @@ def test_flow_next_run_executes_stage(tmp_path, monkeypatch) -> None:
     assert set(calls["tools"]) == {"tool_print", "tool_read_file", "tool_write_file",
                                   "tool_list_files", "tool_finish"}
     assert "concept" in calls["prompt"]
+
+
