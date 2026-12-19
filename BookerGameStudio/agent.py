@@ -161,7 +161,7 @@ class Agent:
             return self._openai_client().call_llm_with_toolcall_retry(
                 prompt, self._text_model(), tools.get_tool_defs(), tools.get_tool_dict(),
                 tool_finish_name="tool_finish",
-                retry=self.args.retry, temp=self.args.temp,
+                retry=getattr(self.args, "retry", 10), temp=getattr(self.args, "temp", None),
                 top_p=getattr(self.args, "top_p", None),
                 frequency_penalty=getattr(self.args, "frequency_penalty", None),
                 presence_penalty=getattr(self.args, "presence_penalty", None),
