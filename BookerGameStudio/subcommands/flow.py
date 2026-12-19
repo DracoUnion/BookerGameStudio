@@ -464,7 +464,7 @@ def _run_auto_stage(root: Path, args: argparse.Namespace, stage: str, request: s
     elif stage == "concept":
         return _run_concept_stage(root, args)
     elif stage == "pick":
-        return _run_pick_stage(args)
+        return _run_pick_stage(root, args)
     elif stage == "art":
         return _run_art_stage(args)
     elif stage == "template":
