@@ -19,6 +19,7 @@ from .init import build_scaffold
 from .art import _art_bible, _art_gen, _art_make
 from .assets import _assets_gen
 from .verify import verify_hdl
+from .. import agent as agent_mod
 from .. import pmt
 from ..runtime import load_package
 from ..util import (
@@ -338,8 +339,7 @@ def _run_stage(args: argparse.Namespace) -> int:
     tools.pj_dir = str(root)
 
     print(f"▶ Executing stage: {stage} (via call_llm_with_toolcall_retry)")
-    from ..agent import Agent
-    agent = Agent(args)
+    agent = agent_mod.Agent(args)
     answer = agent.chat(prompt_text, tools)
 
     # After running, re-check the stage status
