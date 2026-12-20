@@ -20,6 +20,31 @@ from .subcommands import register_all
 from .util import EXIT_USAGE, UsageError
 
 
+def setup_debug_logging(args: argparse.Namespace) -> None:
+    """若 ``args.debug``（``-D/--debug``）开启，把所有 BookerGameStudio 子模块的
+    logger 都提到 DEBUG 级别，并在根日志器上挂一个 stderr 处理器，以便
+    调试输出实际可见。每个子命令 handler 通过 main() 的分发点统一生效。
+    """
+    if not getattr(args, "debug", False):
+        return
+
+    import logging
+
+    root = logging.getLogger()
+    root.setLevel(logging.DEBUG)
+    if not any(isinstance(h, logging.StreamHandler) for h in root.handlers):
+        handler = logging.StreamHandler(sys.stderr)
+        handler.setLevel(logging.DEBUG)
+        handler.setFormatter(logging.Formatter("%(name)s:%(levelname)s: %(message)s"))
+        root.addHandler(handler)
+
+    prefix = "BookerGameStudio."
+    for name, logger in logging.Logger.manager.loggerDict.items():
+        if isinstance(logger, logging.Logger) and name.startswith(prefix):
+            logger.setLevel(logging.DEBUG)
+    logging.getLogger("BookerGameStudio").setLevel(logging.DEBUG)
+
+
 def _add_global_llm_args(parser: argparse.ArgumentParser) -> None:
     """Global LLM arguments, aligned with BookerMarkdownTool's ``__main__``.
 
@@ -126,6 +151,10 @@ def main(argv: list[str] | None = None) -> int:
     if func is None:
         print(render_help(False))
         return EXIT_USAGE
+
+    # 若开启 --debug，所有子命令 handler 进入前先把子模块 logger 调至 DEBUG。
+    setup_debug_logging(args)
+
     try:
         return int(func(args))
     except UsageError as error:

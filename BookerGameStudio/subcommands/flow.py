@@ -372,53 +372,46 @@ def _auto_hdl(args: argparse.Namespace) -> int:
         if args.again:
             flow = _read_json_opt(dest, "production/flow.json") or {}
             flow["request"] = request
+            flow["current"] = "ask"
             _write_json(dest, "production/flow.json", flow)
             print(f"started a second round for {game_id}")
-            return EXIT_PASS
         else:
-            print(f"existing project: current step {_stage_status(dest)}")
-            return EXIT_PASS
-
-    # Check for duplicate topic
-    for p in _find_flow_projects(dest):
-        fp = p / "production" / "flow.json"
-        try:
-            flow = json.loads(fp.read_text(encoding="utf-8"))
-            if _same_topic(flow.get("request", ""), request):
-                print(f"a game on this topic was already started in {p}: run bgs next {p}")
+            current_step = _stage_status(dest)
+            if current_step == "deliver":
+                print(f"game already complete at {dest}")
                 return EXIT_PASS
-        except Exception:
-            pass
+            print(f"existing project: current step {current_step}")
+            print(f"continuing from step {current_step}...")
+    else:
+        # Create project skeleton
+        _ensure_dirs(dest)
+        sub_dir = dest / "game"
+        sub_dir.mkdir(parents=True, exist_ok=True)
+        (sub_dir / "index.html").write_text(
+            "<!DOCTYPE html><html><head><title>Game</title>"
+            "<body><p>Game under construction. Edit this file or run bgs next --run.</p>",
+            encoding="utf-8",
+        )
+        (dest / "ga.json").write_text(json.dumps({
+            "id": game_id, "title": dest.name.title(), "version": "0.1.0",
+            "entry": "game/index.html",
+        }, indent=2), encoding="utf-8")
 
-    # Create project skeleton
-    _ensure_dirs(dest)
-    sub_dir = dest / "game"
-    sub_dir.mkdir(parents=True, exist_ok=True)
-    (sub_dir / "index.html").write_text(
-        "<!DOCTYPE html><html><head><title>Game</title>"
-        "<body><p>Game under construction. Edit this file or run bgs next --run.</p>",
-        encoding="utf-8",
-    )
-    (dest / "ga.json").write_text(json.dumps({
-        "id": game_id, "title": dest.name.title(), "version": "0.1.0",
-        "entry": "game/index.html",
-    }, indent=2), encoding="utf-8")
+        # Initialize flow
+        _write_json(dest, "production/flow.json", {
+            "version": FLOW_VERSION,
+            "request": request,
+            "lang": args.lang or "en",
+            "created": datetime.now().isoformat(),
+            "mode": "guided",
+            "round": 0,
+            "current": "ask",
+        })
+        _write_json(dest, "requirements.json", _initial_requirements(request))
+        _write_json(dest, "design/kickoff.json", _initial_kickoff(request))
 
-    # Initialize flow
-    _write_json(dest, "production/flow.json", {
-        "version": FLOW_VERSION,
-        "request": request,
-        "lang": args.lang or "en",
-        "created": datetime.now().isoformat(),
-        "mode": "guided",
-        "round": 0,
-        "current": "ask",
-    })
-    _write_json(dest, "requirements.json", _initial_requirements(request))
-    _write_json(dest, "design/kickoff.json", _initial_kickoff(request))
-
-    # Handle reference material if provided
-    if args.reference:
+    # Handle reference material if provided (only on fresh start)
+    if args.reference and not (dest / "design" / "art-bible.json").is_file():
         ref_path = Path(args.reference).expanduser()
         if not ref_path.is_file():
             raise UsageError(f"reference file not found: {args.reference}")
@@ -434,23 +427,25 @@ def _auto_hdl(args: argparse.Namespace) -> int:
         )
         print(f"✓ design brief written to {out}")
 
-    print(f"✓ started {args.dir}")
-    print(f"request: {request}")
-    print("▶ Auto-running full pipeline...")
-
-    # Run through all stages
-    for stage in STEPS:
-        print(f"\n{'='*50}")
-        print(f"▶ Stage: {stage}")
-        print(f"{'='*50}")
-        status = _run_auto_stage(dest, args, stage, request)
-        if status != EXIT_PASS:
-            print(f"✗ Stage {stage} failed with code {status}")
-            return status
-        # Update flow.json with current stage
-        flow = _read_json_opt(dest, "production/flow.json") or {}
-        flow["current"] = stage
-        _write_json(dest, "production/flow.json", flow)
+    # Run through all stages (from the project dir so stage helpers that use
+    # ``dir="."`` resolve against the project, not the caller's CWD).
+    prev_cwd = os.getcwd()
+    os.chdir(dest)
+    try:
+        for stage in STEPS:
+            print(f"\n{'='*50}")
+            print(f"▶ Stage: {stage}")
+            print(f"{'='*50}")
+            status = _run_auto_stage(dest, args, stage, request)
+            if status != EXIT_PASS:
+                print(f"✗ Stage {stage} failed with code {status}")
+                return status
+            # Update flow.json with current stage
+            flow = _read_json_opt(dest, "production/flow.json") or {}
+            flow["current"] = stage
+            _write_json(dest, "production/flow.json", flow)
+    finally:
+        os.chdir(prev_cwd)
 
     print(f"\n✅ Pipeline complete! Game ready at {dest}")
     print(f"Next: bgs pack {args.dir} && bgs publish {args.dir}")
@@ -466,17 +461,17 @@ def _run_auto_stage(root: Path, args: argparse.Namespace, stage: str, request: s
     elif stage == "pick":
         return _run_pick_stage(root, args)
     elif stage == "art":
-        return _run_art_stage(args)
+        return _run_art_stage(root, args)
     elif stage == "template":
-        return _run_template_stage(args)
+        return _run_template_stage(root, args)
     elif stage == "style":
-        return _run_style_stage(args)
+        return _run_style_stage(root, args)
     elif stage == "slice":
-        return _run_slice_stage(args)
+        return _run_slice_stage(root, args)
     elif stage == "verify":
-        return _run_verify_stage(args)
+        return _run_verify_stage(root, args)
     elif stage == "deliver":
-        return _run_deliver_stage(args)
+        return _run_deliver_stage(root, args)
     else:
         print(f"Unknown stage: {stage}")
         return 1
@@ -511,14 +506,18 @@ def _run_ask_stage(args: argparse.Namespace) -> int:
 
 
 def _run_concept_stage(root: Path, args: argparse.Namespace) -> int:
-    """Generate concept-scores.json with at least 2 passing concepts."""
+    """Generate concept-scores.json with at least 2 passing concepts.
+
+    The Agent writes design/concept-scores.json through its tool_write_file
+    tool during the chat loop; we then read and validate the file.
+    """
     from ..agent import Agent
     flow = _read_json_opt(root, "production/flow.json") or {}
     request = flow.get("request", "a game")
 
     prompt = f"""Design 2-3 game concepts for: {request}
 
-Write to design/concept-scores.json with format:
+Use the tool_write_file tool to write design/concept-scores.json with this format:
 {{
   "concepts": [
     {{
@@ -537,6 +536,7 @@ Write to design/concept-scores.json with format:
   ]
 }}
 At least 2 concepts must pass (total score >= 13, no 0 scores).
+Read design/kickoff.json for the chosen focus/audience/look/musts.
 """
 
     from ..agent import Agent
@@ -545,9 +545,24 @@ At least 2 concepts must pass (total score >= 13, no 0 scores).
         agent = Agent(args)
         tools = ToolsMixin()
         tools.pj_dir = str(root)
-        result = agent.chat(prompt, tools)
-        # Write the result directly (agent.chat returns a string)
-        write_json(root / "design" / "concept-scores.json", result)
+        agent.chat(prompt, tools)
+        # The agent writes design/concept-scores.json via tool_write_file; validate it.
+        scores_path = root / "design" / "concept-scores.json"
+        if not scores_path.is_file():
+            print("Failed to generate concept: agent did not write design/concept-scores.json")
+            return 1
+        scores = json.loads(scores_path.read_text(encoding="utf-8"))
+        concepts = scores.get("concepts", [])
+        if not concepts or len(concepts) < 2:
+            print("Failed to generate concept: need at least 2 concepts")
+            return 1
+        passing = [
+            c for c in concepts
+            if sum(c.get("scores", [])) >= 13 and all(s != 0 for s in c.get("scores", []))
+        ]
+        if len(passing) < 2:
+            print(f"Failed to generate concept: need at least 2 passing concepts (got {len(passing)})")
+            return 1
         print("✓ concept-scores.json generated")
         return EXIT_PASS
     except Exception as e:
@@ -578,14 +593,17 @@ def _run_art_stage(root: Path, args: argparse.Namespace) -> int:
     # Draft art bible
     import sys
     sys.argv = ["bgs", "art", "bible", "--draft"]
-    from ..subcommands.art import _art_bible
+    from ..subcommands.art import _art_bible, _art_prompt
     from argparse import Namespace
-    if _art_bible(Namespace(dir=".", draft=True)) != 0:
+    if _art_bible(Namespace(**{**vars(args), "dir": ".", "draft": True})) != 0:
         return 1
-    # Generate key art
+    # Build the key-art prompt from the drafted bible, then generate the image.
+    sys.argv = ["bgs", "art", "prompt", "keyart"]
+    if _art_prompt(Namespace(**{**vars(args), "dir": ".", "name": "keyart", "recipe": "keyart"})) != 0:
+        return 1
     sys.argv = ["bgs", "art", "gen", "--as", "keyart"]
     from BookerGameStudio.subcommands.art import _art_gen
-    if _art_gen(Namespace(**{"dir": ".", "as": "keyart"})) != 0:
+    if _art_gen(Namespace(**{**vars(args), "dir": ".", "as": "keyart"})) != 0:
         return 1
     return EXIT_PASS
 
@@ -595,15 +613,16 @@ def _run_template_stage(root: Path, args: argparse.Namespace) -> int:
     from ..subcommands.init import init_hdl
     from argparse import Namespace
     # Pick a template that fits the game
-    return init_hdl(Namespace(dir=".", adopt=True, template="room-management", pack="cozy-pixel",
-                              id="game", title="Game", engine="plain", json=True))
+    return init_hdl(Namespace(**{**vars(args), "dir": ".", "adopt": True, "template": "room-management",
+                                 "pack": "cozy-pixel", "id": "game", "title": "Game", "engine": "plain",
+                                 "json": True}))
 
 
 def _run_style_stage(root: Path, args: argparse.Namespace) -> int:
     """Generate key art and style assets."""
     from ..subcommands.art import _art_gen
     from argparse import Namespace
-    return _art_gen(Namespace(**{"dir": ".", "as": "keyart", "prompt": "key art for the game", "json": False}))
+    return _art_gen(Namespace(**{**vars(args), "dir": ".", "as": "keyart", "prompt": "key art for the game", "json": False}))
 
 
 def _run_slice_stage(root: Path, args: argparse.Namespace) -> int:
@@ -621,24 +640,24 @@ def _run_verify_stage(root: Path, args: argparse.Namespace) -> int:
     """Run verification."""
     from ..subcommands.verify import verify_hdl
     from argparse import Namespace
-    return verify_hdl(Namespace(dir=".", json=False, only=None, details=False,
-                                 profile="default", level="reviewed",
-                                 standalone_root=None, milestone=None,
-                                 firstlook_provider=None, trusted_package=False,
-                                 evidence_dir=None, experience_device=None,
-                                 experience_locale=None, path_shots=False,
-                                 policy_concurrency=1))
+    return verify_hdl(Namespace(**{**vars(args), "dir": ".", "json": False, "only": None, "details": False,
+                                 "profile": "default", "level": "reviewed",
+                                 "standalone_root": None, "milestone": None,
+                                 "firstlook_provider": None, "trusted_package": False,
+                                 "evidence_dir": None, "experience_device": None,
+                                 "experience_locale": None, "path_shots": False,
+                                 "policy_concurrency": 1}))
 
 
 def _run_deliver_stage(root: Path, args: argparse.Namespace) -> int:
     """Package and publish."""
     from ..subcommands.pack_publish_hub_mod import pack_hdl, publish_hdl
     from argparse import Namespace
-    pack_hdl(Namespace(dir=".", json=False, gif=None, from_=None, to=None, seed=None,
-                       lang=None, size=None, fps=None, skip_covers=False,
-                       keyart=False, no_run=False, ref=None, registry_cover=False))
-    publish_hdl(Namespace(dir=".", registry=None, level="reviewed", preview=False,
-                          standalone_root=None, evidence_root=None, json=False))
+    pack_hdl(Namespace(**{**vars(args), "dir": ".", "json": False, "gif": None, "from_": None, "to": None, "seed": None,
+                       "lang": None, "size": None, "fps": None, "skip_covers": False,
+                       "keyart": False, "no_run": False, "ref": None, "registry_cover": False}))
+    publish_hdl(Namespace(**{**vars(args), "dir": ".", "registry": None, "level": "reviewed", "preview": False,
+                          "standalone_root": None, "evidence_root": None, "json": False}))
     return EXIT_PASS
 
 
