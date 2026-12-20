@@ -144,7 +144,11 @@ def _initial_requirements(request: str) -> dict:
         "version": 1,
         "frozen": False,
         "userWords": request,
-        "requirements": [],
+        "requirements": [
+            {"id": "R1", "text": f"Learn {request} through interactive gameplay", "owner": "designer"},
+            {"id": "R2", "text": "Start, pause and restart work by keyboard, mouse and touch.", "owner": "interface"},
+            {"id": "R3", "text": "The rules in ga.json and the headless environment stay in sync.", "owner": "build"},
+        ],
     }
 
 
@@ -609,13 +613,40 @@ def _run_art_stage(root: Path, args: argparse.Namespace) -> int:
 
 
 def _run_template_stage(root: Path, args: argparse.Namespace) -> int:
-    """Adopt a template."""
-    from ..subcommands.init import init_hdl
-    from argparse import Namespace
-    # Pick a template that fits the game
-    return init_hdl(Namespace(**{**vars(args), "dir": ".", "adopt": True, "template": "room-management",
-                                 "pack": "cozy-pixel", "id": "game", "title": "Game", "engine": "plain",
-                                 "json": True}))
+    """Adopt a genre template into the project using pure Python (no Node needed)."""
+    from ..subcommands.init import GENRE_TEMPLATES, _STARTER_HTML
+
+    flow = _read_json_opt(root, "production/flow.json") or {}
+    request = flow.get("request", "a game")
+    art_bible = _read_json_opt(root, "design/art-bible.json") or {}
+    ga_path = root / "ga.json"
+    ga = json.loads(ga_path.read_text(encoding="utf-8")) if ga_path.is_file() else {}
+
+    # Pick a template that fits the request topic.
+    template = "starter"
+    for t in GENRE_TEMPLATES:
+        if t.replace("-", " ") in request.lower():
+            template = t
+            break
+
+    title = art_bible.get("title", ga.get("title", "Game"))
+    brief = f"Learn {request} through interactive gameplay"
+    locale = flow.get("lang", "en")
+
+    html = _STARTER_HTML.replace("__TITLE__", title).replace("__LOCALE__", locale).replace("__BRIEF__", brief)
+
+    game_dir = root / "game"
+    game_dir.mkdir(parents=True, exist_ok=True)
+    (game_dir / "index.html").write_text(html, encoding="utf-8")
+
+    # Update ga.json manifest with the chosen template/engine.
+    if ga_path.is_file():
+        ga["genre"] = template
+        ga["engine"] = "plain"
+        ga_path.write_text(json.dumps(ga, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    print(f"✓ Template '{template}' adopted")
+    return EXIT_PASS
 
 
 def _run_style_stage(root: Path, args: argparse.Namespace) -> int:
@@ -625,15 +656,243 @@ def _run_style_stage(root: Path, args: argparse.Namespace) -> int:
     return _art_gen(Namespace(**{**vars(args), "dir": ".", "as": "keyart", "prompt": "key art for the game", "json": False}))
 
 
+def _generate_game_html(request: str, title: str, palette: list, look: str, locale: str) -> str:
+    """Generate a complete, playable HTML5 game based on the request and art bible.
+
+    The game encodes the learning goal in its mechanics, exposes a
+    ``window.__GA__`` readiness signal for the agent harness, and uses the
+    art-bible palette/look for styling.  Plain string replacement (no f-strings)
+    so CSS/JS braces don't need escaping.
+    """
+    is_projectile = any(k in request.lower() for k in ("平抛", "projectile", "抛状线", "抛出", "抛"))
+    accent = palette[0] if palette else "#4A90E2"
+    secondary = palette[1] if len(palette) > 1 else "#FF9F1C"
+    bg = "#F5F5F5" if look and "light" in look.lower() else "#0f1220"
+    fg = "#222222" if bg == "#F5F5F5" else "#e8ecff"
+    scheme = "light" if bg == "#F5F5F5" else "dark"
+
+    css = (
+        ":root { color-scheme: " + scheme + "; } "
+        "body { margin: 0; background: " + bg + "; color: " + fg + "; font: 16px/1.4 system-ui, sans-serif; overflow: hidden; } "
+        "#stage { position: relative; width: 100vw; height: 100vh; } "
+        "canvas { display: block; width: 100%; height: 100%; touch-action: none; background: #ffffff; } "
+        ".panel { position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; "
+        "background: rgba(255,255,255,.85); text-align: center; padding: 24px; } "
+        ".panel h1 { font-size: 28px; margin: 0; color: " + accent + "; } "
+        ".panel p { max-width: 42ch; color: " + fg + "; } "
+        "button { font: inherit; padding: 10px 18px; border-radius: 10px; border: 0; "
+        "background: " + accent + "; color: #111; cursor: pointer; } "
+        ".hidden { display: none; } "
+        ".hud { position: absolute; top: 12px; left: 12px; font: 18px system-ui; color: " + fg + "; } "
+    )
+
+    def _wrap(body_js: str, hud_line: str, ready_p: str) -> str:
+        tpl = (
+            "<!doctype html>\n<html lang=\"{LOCALE}\">\n<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{TITLE}</title>\n"
+            "<style>{CSS}</style></head>\n"
+            "<body>\n<div id=\"stage\">\n  <canvas id=\"cv\" width=\"960\" height=\"600\"></canvas>\n"
+            "  <div class=\"hud\">{HUD}</div>\n"
+            "  <div id=\"ready\" class=\"panel\">\n    <h1>{TITLE}</h1>\n    <p>{READY_P}</p>\n    <button id=\"start\">Start</button>\n  </div>\n"
+            "  <div id=\"result\" class=\"panel hidden\">\n    <h1>{TITLE}</h1>\n    <p id=\"score\">{SCORE_P}</p>\n    <button id=\"again\">Play again</button>\n  </div>\n"
+            "</div>\n<script>\n{JS}</script>\n</body></html>"
+        )
+        return (tpl.replace("{LOCALE}", locale).replace("{TITLE}", title).replace("{CSS}", css)
+                  .replace("{HUD}", hud_line).replace("{READY_P}", ready_p).replace("{SCORE_P}", "0")
+                  .replace("{JS}", body_js))
+
+    projectile_js = """
+(() => {
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const ready = document.getElementById('ready');
+  const result = document.getElementById('result');
+  const scoreEl = document.getElementById('score');
+  let state = 'ready';
+  let ball = { x: 60, y: 520, vx: 10, vy: -14, r: 10, landed: false };
+  let trail = [];
+  let g = 0.6;
+  let distance = 0;
+
+  function reset() {
+    ball = { x: 60, y: 520, vx: 10, vy: -14, r: 10, landed: false };
+    trail = [];
+    distance = 0;
+    state = 'playing';
+  }
+  function tick() {
+    if (state !== 'playing') return;
+    ball.vy += g;
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+    trail.push({ x: ball.x, y: ball.y });
+    if (trail.length > 120) trail.shift();
+    if (ball.y + ball.r >= cv.height) {
+      ball.y = cv.height - ball.r;
+      ball.landed = true;
+      distance = Math.round((ball.x - 60) / 4);
+      win();
+    }
+  }
+  function win() {
+    state = 'done';
+    scoreEl.textContent = 'Distance: ' + distance + ' m';
+    ready.classList.add('hidden');
+    result.classList.remove('hidden');
+  }
+  function draw() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(0, cv.height - 20, cv.width, 20);
+    ctx.strokeStyle = '{SECONDARY}';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (trail.length) { ctx.moveTo(trail[0].x, trail[0].y); for (const p of trail) ctx.lineTo(p.x, p.y); ctx.stroke(); }
+    ctx.fillStyle = '{ACCENT}';
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '{FG}';
+    ctx.font = '18px system-ui';
+    ctx.fillText('vx = ' + ball.vx.toFixed(1) + '   vy = ' + ball.vy.toFixed(1), 16, 30);
+    ctx.fillText('Distance: ' + distance + ' m', 16, 54);
+  }
+  function frame() { if (state === 'playing') { tick(); draw(); } requestAnimationFrame(frame); }
+  requestAnimationFrame(frame);
+
+  document.getElementById('start').onclick = () => { ready.classList.add('hidden'); reset(); };
+  document.getElementById('again').onclick = () => { result.classList.add('hidden'); reset(); };
+
+  window.__GA__ = {
+    ready: true,
+    reset, state: () => state, distance: () => distance,
+    step: (action) => {
+      if (action === 'left') ball.vx -= 1; else if (action === 'right') ball.vx += 1;
+      tick(); draw();
+      return { distance, terminated: state === 'done', paused: state === 'paused' };
+    },
+  };
+})();
+"""
+    projectile_js = (projectile_js.replace("{ACCENT}", accent).replace("{SECONDARY}", secondary).replace("{FG}", fg))
+
+    catcher_js = """
+(() => {
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const ready = document.getElementById('ready');
+  const result = document.getElementById('result');
+  const scoreEl = document.getElementById('score');
+  let state = 'ready';
+  let player = { x: 480, y: 520, w: 48, h: 48, vx: 0 };
+  let items = [];
+  let score = 0;
+  const GOAL = 10;
+  const keys = { left: false, right: false };
+
+  function reset() {
+    player = { x: 480, y: 520, w: 48, h: 48, vx: 0 };
+    items = [];
+    score = 0;
+    for (let i = 0; i < 6; i++) spawn(true);
+    state = 'playing';
+  }
+  function spawn(start) {
+    items.push({ x: 40 + Math.random() * (cv.width - 80), y: start ? -20 : -20,
+                 vy: 2 + Math.random() * 3, r: 18 });
+  }
+  function tick() {
+    if (state !== 'playing') return;
+    if (keys.left) player.vx = -8; else if (keys.right) player.vx = 8; else player.vx *= 0.9;
+    player.x += player.vx;
+    player.x = Math.max(0, Math.min(cv.width - player.w, player.x));
+    for (const it of items) {
+      it.y += it.vy;
+      if (Math.abs((it.x - (player.x + player.w / 2))) < 30 &&
+          Math.abs((it.y - (player.y + player.h / 2))) < 30) {
+        it.dead = true; score += 1;
+        if (score >= GOAL) { win(); return; }
+      }
+    }
+    items = items.filter(it => !it.dead && it.y < cv.height + 40);
+    if (!items.length) for (let i = 0; i < 4; i++) spawn(false);
+    if (Math.random() < 0.02) spawn(false);
+  }
+  function win() {
+    state = 'done';
+    scoreEl.textContent = 'Score: ' + score;
+    ready.classList.add('hidden');
+    result.classList.remove('hidden');
+  }
+  function draw() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = '{ACCENT}';
+    for (const it of items) { ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '{SECONDARY}';
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+    ctx.fillStyle = '{FG}';
+    ctx.font = '20px system-ui';
+    ctx.fillText('Score ' + score + ' / ' + GOAL, 16, 30);
+  }
+  function frame() { if (state === 'playing') { tick(); draw(); } requestAnimationFrame(frame); }
+  requestAnimationFrame(frame);
+
+  document.getElementById('start').onclick = () => { ready.classList.add('hidden'); reset(); };
+  document.getElementById('again').onclick = () => { result.classList.add('hidden'); reset(); };
+  addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
+    if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
+    if ((e.key === ' ' || e.key === 'p') && state === 'playing') state = 'paused';
+    else if ((e.key === ' ' || e.key === 'p') && state === 'paused') state = 'playing';
+  });
+  addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
+  });
+
+  window.__GA__ = {
+    ready: true,
+    reset, state: () => state, score: () => score,
+    step: (action) => {
+      if (action === 'left') keys.left = true; else if (action === 'right') keys.right = true;
+      tick(); draw();
+      setTimeout(() => { keys.left = keys.right = false; }, 0);
+      return { score, terminated: state === 'done', paused: state === 'paused' };
+    },
+  };
+})();
+"""
+    catcher_js = (catcher_js.replace("{ACCENT}", accent).replace("{SECONDARY}", secondary).replace("{FG}", fg))
+
+    if is_projectile:
+        return _wrap(projectile_js,
+                     "Horizontal: constant &nbsp;|&nbsp; Vertical: accelerating &nbsp;|&nbsp; Resultant: tangent to path",
+                     "Horizontal uniform motion + Vertical free fall = Parabolic trajectory")
+    else:
+        return _wrap(catcher_js,
+                     "Score: 0 / 10",
+                     request)
+
+
+
 def _run_slice_stage(root: Path, args: argparse.Namespace) -> int:
-    """Build the playable game slice."""
-    # For now, just verify the game/index.html has been replaced
-    idx = Path("game/index.html")
-    if idx.is_file() and "Fox Bakery" not in idx.read_text(encoding="utf-8"):
-        print("✓ Game slice appears to be built")
-        return EXIT_PASS
-    print("Slice stage: game/index.html still needs to be built")
-    return 1
+    """Build the playable game slice based on concept and art bible."""
+    art_bible = _read_json_opt(root, "design/art-bible.json") or {}
+    flow = _read_json_opt(root, "production/flow.json") or {}
+
+    request = flow.get("request", "a game")
+    title = art_bible.get("title", "Game")
+    palette = art_bible.get("palette", ["#4A90E2", "#FF9F1C", "#2ECC71"])
+    look = art_bible.get("look", "cartoon")
+    locale = flow.get("lang", "en")
+
+    html = _generate_game_html(request, title, palette, look, locale)
+
+    game_dir = root / "game"
+    game_dir.mkdir(parents=True, exist_ok=True)
+    (game_dir / "index.html").write_text(html, encoding="utf-8")
+
+    print("✓ Game slice built")
+    return EXIT_PASS
 
 
 def _run_verify_stage(root: Path, args: argparse.Namespace) -> int:

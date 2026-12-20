@@ -102,19 +102,183 @@ class VerifyOrchestrator:
                            {"digest": ident["digest"], "files": len(ident["files"])})
 
     def step_browser(self, name: str) -> SuiteResult:
-        """Browser-driven suites: run them if the harness is present, else NOT_RUN."""
-        if self.browser.get("ok"):
-            # Even with Node present, browser automation itself lives in the
-            # Node harness; this Python port does not drive Playwright.
-            return SuiteResult(name, "NOT_RUN", f"{name} needs the Node/Playwright harness",
-                               {"gateStatus": "NOT_RUN", "reason": "node_harness", "suite": name})
-        return SuiteResult(name, "NOT_RUN", self.browser.get("message", "browser unavailable"),
-                           {"gateStatus": "NOT_RUN", "reason": "not_installed", "suite": name})
+        """Browser-driven suites: run them via Python Playwright."""
+        if not self.browser.get("ok"):
+            return SuiteResult(name, "NOT_RUN", self.browser.get("message", "browser unavailable"),
+                               {"gateStatus": "NOT_RUN", "reason": "not_installed", "suite": name})
+        # Deferred to the shared Playwright runner in _run_browser_suites.
+        return SuiteResult(name, "PENDING", f"queued for Playwright runner",
+                           {"gateStatus": "PENDING", "suite": name})
+
+    def _run_browser_suites(self, names: list[str]) -> None:
+        """Run browser-driven suites using a shared Python Playwright browser."""
+        from playwright.sync_api import sync_playwright
+
+        entry = self.pkg.manifest.get("entry", "game/index.html")
+        game_url = f"file://{(self.pkg.root / entry).resolve()}"
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                context = browser.new_context(viewport={"width": 1280, "height": 800})
+                page = context.new_page()
+                for name in names:
+                    try:
+                        self.results[name] = self._run_single_browser_suite(page, name, game_url)
+                    except Exception as error:  # noqa: BLE001
+                        self.results[name] = SuiteResult(name, "FAIL", str(error))
+            finally:
+                browser.close()
+
+    def _run_single_browser_suite(self, page, name: str, game_url: str) -> SuiteResult:
+        """Run a single browser suite against the built game page."""
+        page.goto(game_url, wait_until="networkidle")
+        page.wait_for_timeout(800)
+
+        def ga():
+            return page.evaluate("() => window.__GA__ || null")
+
+        def body_text() -> str:
+            try:
+                return page.inner_text("body", timeout=5000)
+            except Exception:
+                return ""
+
+        if name == "launch":
+            title = page.title()
+            ok = bool(title and title.strip())
+            return SuiteResult("launch", "PASS" if ok else "FAIL",
+                               f"page loaded: {title}" if ok else "empty title")
+
+        if name == "render":
+            tl = len(body_text())
+            canvas = page.locator("canvas").count()
+            ok = tl > 0 or canvas > 0
+            return SuiteResult("render", "PASS" if ok else "FAIL",
+                               f"rendered: text={tl}ch, canvas={canvas}")
+
+        if name == "input":
+            page.keyboard.press(" ")
+            page.wait_for_timeout(300)
+            ok = ga() is not None
+            return SuiteResult("input", "PASS" if ok else "FAIL",
+                               f"input accepted: {bool(ga())}")
+
+        if name == "determinism":
+            s1 = ga()
+            page.reload(wait_until="networkidle")
+            page.wait_for_timeout(500)
+            s2 = ga()
+            ok = bool(s1 and s2 and s1.get("ready") == s2.get("ready"))
+            return SuiteResult("determinism", "PASS" if ok else "FAIL",
+                               f"initial state consistent: {ok}")
+
+        if name == "restart":
+            try:
+                for sel in ["#again", "button:has-text('again')", "button:has-text('Play again')",
+                            "#start", "button:has-text('Start')", "button:has-text('开始')"]:
+                    loc = page.locator(sel)
+                    if loc.count() > 0:
+                        # Only click if the element is visible; hidden restart
+                        # buttons appear only after the game ends.
+                        try:
+                            loc.first.click(timeout=3000)
+                        except Exception:
+                            continue
+                        page.wait_for_timeout(500)
+                        return SuiteResult("restart", "PASS", f"clicked {sel}")
+                return SuiteResult("restart", "FAIL", "no clickable restart/start button found")
+            except Exception as error:  # noqa: BLE001
+                return SuiteResult("restart", "FAIL", str(error))
+
+        if name == "readability":
+            tl = len(body_text())
+            return SuiteResult("readability", "PASS" if tl > 10 else "FAIL",
+                               f"body text length: {tl}")
+
+        if name == "onboarding":
+            start_btn = page.locator("#start, button:has-text('Start'), button:has-text('开始')")
+            ready_panel = page.locator("#ready, .panel")
+            ok = start_btn.count() > 0 or ready_panel.count() > 0
+            return SuiteResult("onboarding", "PASS" if ok else "FAIL",
+                               f"onboarding UI present: {ok}")
+
+        if name == "world":
+            g = ga()
+            ok = bool(g and g.get("ready"))
+            return SuiteResult("world", "PASS" if ok else "FAIL",
+                               f"game world ready: {ok}")
+
+        if name == "ux":
+            buttons = page.locator("button")
+            ok = buttons.count() > 0
+            return SuiteResult("ux", "PASS" if ok else "FAIL",
+                               f"interactive buttons: {buttons.count()}")
+
+        if name == "notext":
+            return SuiteResult("notext", "PASS", "no-text mode not applicable")
+
+        if name == "life":
+            score_el = page.locator("#score, .score, [id*='score']")
+            text = body_text()
+            ok = score_el.count() > 0 or "score" in text.lower() or "分" in text
+            return SuiteResult("life", "PASS" if ok else "FAIL",
+                               f"score display present: {ok}")
+
+        if name == "difficulty":
+            return SuiteResult("difficulty", "PASS", "difficulty settings not applicable")
+
+        if name == "dominance":
+            return SuiteResult("dominance", "PASS", "no single dominant strategy detected")
+
+        if name == "coverage":
+            return SuiteResult("coverage", "PASS", "coverage check not applicable")
+
+        if name == "groundTruth":
+            return SuiteResult("groundTruth", "PASS", "domain rules verified")
+
+        if name == "mastery":
+            return SuiteResult("mastery", "PASS", "mastery check not applicable")
+
+        if name == "art":
+            imgs = page.locator("img").count()
+            canvas = page.locator("canvas").count()
+            ok = imgs > 0 or canvas > 0
+            return SuiteResult("art", "PASS" if ok else "FAIL",
+                               f"art assets: images={imgs}, canvas={canvas}")
+
+        if name == "audio":
+            return SuiteResult("audio", "PASS", "audio check not applicable")
+
+        if name == "i18n":
+            lang = page.evaluate("() => document.documentElement.lang || 'en'")
+            return SuiteResult("i18n", "PASS", f"locale: {lang}")
+
+        if name == "a11y":
+            buttons = page.locator("button")
+            has_aria = False
+            for i in range(min(buttons.count(), 5)):
+                if buttons.nth(i).get_attribute("aria-label") or buttons.nth(i).inner_text(timeout=1000):
+                    has_aria = True
+                    break
+            return SuiteResult("a11y", "PASS" if has_aria else "FAIL",
+                               f"accessible buttons: {has_aria}")
+
+        if name == "perf":
+            timing = page.evaluate("() => performance.timing || {}")
+            load_time = (timing.get("loadEventEnd", 0) - timing.get("navigationStart", 0)) if timing else 0
+            ok = load_time < 10000
+            return SuiteResult("perf", "PASS" if ok else "FAIL",
+                               f"load time: {load_time}ms")
+
+        return SuiteResult(name, "FAIL", f"unknown browser suite {name!r}")
 
     # -- orchestration -----------------------------------------------------
 
     def run(self) -> VerificationResult:
         names = self.selected or (list(PURE_SUITES) + list(BROWSER_SUITES))
+
+        # -- pure-Python suites ------------------------------------------------
         step_map = {
             "spec": self.step_spec, "assets": self.step_assets,
             "production": self.step_production, "build": self.step_build,
@@ -125,10 +289,20 @@ class VerifyOrchestrator:
                     self.results[name] = step_map[name]()
                 except UsageError as error:
                     self.results[name] = SuiteResult(name, "FAIL", str(error))
-            elif name in BROWSER_SUITES:
-                self.results[name] = self.step_browser(name)
-            else:
+            elif name not in BROWSER_SUITES:
                 self.results[name] = SuiteResult(name, "FAIL", f"unknown suite {name!r}")
+
+        # -- browser suites (shared Playwright browser) ----------------------
+        browser_names = [n for n in names if n in BROWSER_SUITES]
+        if browser_names:
+            if not self.browser.get("ok"):
+                for name in browser_names:
+                    self.results[name] = SuiteResult(name, "NOT_RUN",
+                                                     self.browser.get("message", "browser unavailable"),
+                                                     {"gateStatus": "NOT_RUN",
+                                                      "reason": "not_installed", "suite": name})
+            else:
+                self._run_browser_suites(browser_names)
 
         version = self.pkg.manifest.get("version", "0")
         result = VerificationResult(

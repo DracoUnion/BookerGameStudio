@@ -256,16 +256,23 @@ def require_node() -> dict[str, Any]:
 def require_browser(manifest: dict[str, Any] | None = None) -> dict[str, Any]:
     """Whether a Playwright browser is available for the browser suites.
 
-    The Python port drives the browser suites through the original Node
-    harness when present; otherwise it reports NOT_RUN so the pure-Python
-    checks can still run.
+    The Python port drives the browser suites through Python Playwright when
+    available; otherwise it reports NOT_RUN so the pure-Python checks can
+    still run.
     """
-    node = require_node()
-    if not node["ok"]:
-        return {"ok": False, "message": node["message"]}
-    if not (which("npx") or which("node")):
-        return {"ok": False, "message": "npx/node not found"}
-    return {"ok": True, "message": "browser available via the Node harness"}
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return {"ok": False, "message": "Python Playwright is not installed"}
+    with sync_playwright() as p:
+        for bt in (p.chromium, p.firefox, p.webkit):
+            try:
+                browser = bt.launch()
+                browser.close()
+                return {"ok": True, "message": f"browser available via Python Playwright ({bt.name})"}
+            except Exception:
+                continue
+    return {"ok": False, "message": "Playwright installed but no browser could launch"}
 
 
 def require_agents() -> dict[str, Any]:
