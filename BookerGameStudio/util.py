@@ -219,11 +219,12 @@ def create_tti_client(args):
     import os as _os
     tti_type = (getattr(args, 'tti_type', 'openai') or 'openai').lower()
     if tti_type == 'seedance':
-        from .seedance import SeedanceClient
+        from .seedance import SeedanceClient, DEFAULT_BASE_URL
         key = (getattr(args, 'seedance_key', None) or _os.environ.get('SEEDANCE_API_KEY')
                or getattr(args, 'tti_key', None) or getattr(args, 'key', None))
         host = (getattr(args, 'seedance_host', None) or _os.environ.get('SEEDANCE_BASE_URL')
-                or getattr(args, 'tti_host', None) or getattr(args, 'host', None))
+                or getattr(args, 'tti_host', None) or getattr(args, 'host', None)
+                or DEFAULT_BASE_URL)
         model = (getattr(args, 'seedance_model', None)
                  or getattr(args, 'tti_model', None) or 'seedance-2.0')
         return _SeedanceTTIAdapter(SeedanceClient(api_key=key, base_url=host, model=model))
