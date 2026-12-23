@@ -190,3 +190,66 @@ class Result:
 
     exit_code: int
     report: Any = None
+
+
+# ── 文生图/图生图 尺寸换算 + 后端分发（--tti-type） ──────────────────────
+# OpenAIClient 用 size(WxH)；SeedanceClient 用 宽高比+档位。用统一表（seedance._IMAGE_SIZE_TABLE）
+# 提供两个方向换算，供按 --tti-type 在两个后端间分发。
+
+def size_to_ratio_resolution(size, default_res='2k'):
+    """'WxH' 像素串 → (宽高比, 分辨率档位)。无法解析时回退 ('16:9', norm(default_res))。"""
+    from .seedance import _size_to_ratio_res
+    return _size_to_ratio_res(size, default_res)
+
+
+def ratio_resolution_to_size(ratio, resolution='1080p'):
+    """(宽高比, 分辨率档位) → 'WxH'。未知宽高比回退该档 16:9。"""
+    from .seedance import _ratio_res_to_size
+    return _ratio_res_to_size(ratio, resolution)
+
+
+def create_tti_client(args):
+    """按 --tti-type（默认 env TTI_API_TYPE）选 TTI/ITI 后端，返回统一接口的客户端。
+
+    - 'seedance'：_SeedanceTTIAdapter(SeedanceClient)；size(WxH) 经 size_to_ratio_resolution
+      换算成 宽高比/档位 后再调 SeedanceClient。
+    - 其它（默认）：OpenAIClient（stream=False，size 直传），key/host 取 tti_* 或 LLM 的 key/host。
+    两者都提供 call_tti_retry / call_iti_retry（size 版，与 OpenAIClient 同签名）。
+    """
+    import os as _os
+    tti_type = (getattr(args, 'tti_type', 'openai') or 'openai').lower()
+    if tti_type == 'seedance':
+        from .seedance import SeedanceClient
+        key = (getattr(args, 'seedance_key', None) or _os.environ.get('SEEDANCE_API_KEY')
+               or getattr(args, 'tti_key', None) or getattr(args, 'key', None))
+        host = (getattr(args, 'seedance_host', None) or _os.environ.get('SEEDANCE_BASE_URL')
+                or getattr(args, 'tti_host', None) or getattr(args, 'host', None))
+        model = (getattr(args, 'seedance_model', None)
+                 or getattr(args, 'tti_model', None) or 'seedance-2.0')
+        return _SeedanceTTIAdapter(SeedanceClient(api_key=key, base_url=host, model=model))
+    from .openai import OpenAIClient
+    key = getattr(args, 'tti_key', None) or getattr(args, 'key', None) \
+        or _os.environ.get('OPENAI_API_KEY')
+    if not key:
+        raise UsageError('set -ik/--tti-key (or -k/--key / OPENAI_API_KEY) to generate')
+    host = getattr(args, 'tti_host', None) or getattr(args, 'host', None)
+    return OpenAIClient(api_key=key, base_url=host, stream=False)
+
+
+class _SeedanceTTIAdapter:
+    """把 SeedanceClient 包装成 OpenAI 式 size 接口：size(WxH) 经 size_to_ratio_resolution
+    转 宽高比/档位 后再调用；ref_imgs（bytes/路径）经方舟 image 字段传入。"""
+
+    def __init__(self, client) -> None:
+        self._c = client
+
+    def call_tti_retry(self, text, model_name=None, size=None, retry=10, nothrow=True):
+        ratio, res = size_to_ratio_resolution(size)
+        return self._c.call_tti_retry(text, model_name, ratio=ratio, resolution=res,
+                                      retry=retry, nothrow=nothrow)
+
+    def call_iti_retry(self, text, model_name=None, ref_imgs=None, size=None,
+                       retry=10, nothrow=True):
+        ratio, res = size_to_ratio_resolution(size)
+        return self._c.call_iti_retry(text, model_name, ref_imgs, ratio=ratio, resolution=res,
+                                      retry=retry, nothrow=nothrow)
