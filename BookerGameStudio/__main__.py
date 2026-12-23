@@ -58,6 +58,7 @@ def _add_global_llm_args(parser: argparse.ArgumentParser) -> None:
     tti_key = os.environ.get("TTI_API_KEY")
     tti_url = os.environ.get("TTI_BASE_URL")
     tti_model = os.environ.get("TTI_MODEL", "")
+    tti_type = os.environ.get("TTI_API_TYPE", "openai")
 
     parser.add_argument("-v", "--version", action="version", version=f"bgs {__version__}")
     parser.add_argument("-m", "--model", default=openai_model, help="模型名称")
@@ -75,6 +76,8 @@ def _add_global_llm_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("-ik", "--tti-key", default=tti_key, help="文生图 API 密钥")
     parser.add_argument("-ih", "--tti-host", default=tti_url, help="文生图 API 地址")
     parser.add_argument("-im", "--tti-model", default=tti_model, help="文生图模型名")
+    parser.add_argument("-ip", "--tti-type", default=tti_type,
+                       help="文生图/图生图后端：seedance（方舟 Seedream）或 openai（默认；默认取环境变量 TTI_API_TYPE）")
     parser.add_argument("-ua", "--user-agent", default="claude-cli/2.1.41 (external, cli)",
                         help="HTTP User-Agent 请求头")
     parser.add_argument("-ST", "--no-stream", action="store_true", help="关闭流式输出")
