@@ -41,14 +41,10 @@ class Agent:
         return self._oa
 
     def _image_client(self):
-        """A non-streaming OpenAI client for image endpoints (TTI key/host win)."""
-        from .openai import OpenAIClient
-        key = getattr(self.args, "tti_key", None) or getattr(self.args, "key", None) \
-            or os.environ.get("OPENAI_API_KEY")
-        if not key:
-            raise UsageError("set -ik/--tti-key (or -k/--key / OPENAI_API_KEY) to generate")
-        host = getattr(self.args, "tti_host", None) or getattr(self.args, "host", None)
-        return OpenAIClient(api_key=key, base_url=host, stream=False)
+        """TTI/ITI client. 按 --tti-type 分发：'seedance' → SeedanceClient（size 转 宽高比/档位），
+        否则 OpenAIClient（size 直传）。两者都提供 call_tti_retry / call_iti_retry（size 版）。"""
+        from .util import create_tti_client
+        return create_tti_client(self.args)
 
     def _seedance_client(self):
         if self._seed is None:
