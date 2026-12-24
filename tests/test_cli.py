@@ -172,7 +172,7 @@ def test_art_critique_cli_no_key(tmp_path, monkeypatch) -> None:
 def test_art_critique_requires_prompt_or_image(tmp_path) -> None:
     pkg_dir = tmp_path / "g"
     run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
-    code, out = run(["-k", "KEY", "-m", "m", "art", "critique", str(pkg_dir)])
+    code, out = run(["-ok", "KEY", "-om", "m", "art", "critique", str(pkg_dir)])
     assert code == 2  # a review needs at least one frame or a question
 
 
@@ -181,7 +181,7 @@ def test_art_critique_ok(tmp_path, monkeypatch) -> None:
     run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
     frame = _valid_png(tmp_path)
     _patch_sdk(monkeypatch, content="tighten the lighting")
-    code, out = run(["-ST", "-k", "KEY", "-vm", "vis-model", "art", "critique", str(pkg_dir),
+    code, out = run(["-ST", "-ok", "KEY", "-ov", "vis-model", "art", "critique", str(pkg_dir),
                      "--image", str(frame)])
     assert code == 0 and "tighten the lighting" in out
 
@@ -202,7 +202,7 @@ def test_art_gen_ok(tmp_path, monkeypatch) -> None:
     (pkg_dir / "design" / "art-prompts").mkdir(parents=True)
     (pkg_dir / "design" / "art-prompts" / "keyart.txt").write_text("hero shot\n")
     _patch_sdk(monkeypatch)
-    code, out = run(["-k", "KEY", "-m", "gpt-image-1", "art", "gen", str(pkg_dir),
+    code, out = run(["-ok", "KEY", "-om", "gpt-image-1", "art", "gen", str(pkg_dir),
                      "--as", "keyart"])
     assert code == 0 and "keyart.png" in out
     assert (pkg_dir / "design" / "art-raw" / "keyart.png").is_file()
@@ -219,7 +219,7 @@ def test_art_derive_ok(tmp_path, monkeypatch) -> None:
     run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
     ref = _valid_png(tmp_path, "ref.png")
     _patch_sdk(monkeypatch)
-    code, out = run(["-k", "KEY", "-m", "gpt-image-1", "art", "derive", str(pkg_dir),
+    code, out = run(["-ok", "KEY", "-om", "gpt-image-1", "art", "derive", str(pkg_dir),
                      "--as", "backdrop", "--prompt", "wider sky", "--image", str(ref)])
     assert code == 0 and "backdrop.png" in out
     assert (pkg_dir / "design" / "art-raw" / "backdrop.png").is_file()
@@ -230,7 +230,7 @@ def test_judge_ok(tmp_path, monkeypatch) -> None:
     run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
     still = _valid_png(tmp_path, "a.png")
     _patch_sdk(monkeypatch, content="score 8; tighten lighting")
-    code, out = run(["-ST", "-k", "KEY", "-vm", "vis", "judge", str(pkg_dir),
+    code, out = run(["-ST", "-ok", "KEY", "-ov", "vis", "judge", str(pkg_dir),
                      "--image", str(still)])
     assert code == 0 and "score 8" in out
     assert (pkg_dir / "qa" / "visual-judge.txt").is_file()
@@ -238,7 +238,7 @@ def test_judge_ok(tmp_path, monkeypatch) -> None:
 
 def test_chat_tool_loop_cli(tmp_path, monkeypatch) -> None:
     _patch_sdk(monkeypatch, content="done")
-    code, out = run(["-ST", "-k", "KEY", "-m", "gpt-4", "chat", "summarize the project"])
+    code, out = run(["-ST", "-ok", "KEY", "-om", "gpt-4", "chat", "summarize the project"])
     assert code == 0 and "done" in out
 
 
@@ -386,7 +386,7 @@ def test_agent_design_brief(monkeypatch) -> None:
     from argparse import Namespace
     from BookerGameStudio.agent import Agent
     _patch_sdk(monkeypatch, content="design brief body")
-    args = Namespace(model="gpt-4o", key="KEY", host=None, no_stream=True, retry=3,
+    args = Namespace(oai_model="gpt-4o", oai_key="KEY", oai_host=None, no_stream=True, retry=3,
                      temp=1, top_p=None, frequency_penalty=None, presence_penalty=None,
                      max_tokens=None, extra_body=None, read_timeout=120, conn_timeout=60,
                      repetition_regex="", no_think=False)
@@ -399,7 +399,7 @@ def test_start_with_reference(tmp_path, monkeypatch) -> None:
     ref = tmp_path / "ref.txt"
     ref.write_text("seafood spoilage bacteria")
     _patch_sdk(monkeypatch, content="design brief body")
-    code, out = run(["-ST", "-k", "KEY", "-m", "gpt-4o", "start", str(pkg_dir),
+    code, out = run(["-ST", "-ok", "KEY", "-om", "gpt-4o", "start", str(pkg_dir),
                      "食品保鲜游戏", "-rf", str(ref)])
     assert code == 0
     assert (pkg_dir / "design" / "llm-design.md").is_file()
@@ -410,7 +410,7 @@ def test_session_review_run(tmp_path, monkeypatch) -> None:
     pkg_dir = tmp_path / "g"
     run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
     _patch_sdk(monkeypatch, content="design brief body\n[content] review passes [/content]")
-    code, out = run(["-ST", "-k", "KEY", "-m", "gpt-4o", "session", "review", str(pkg_dir), "--run"])
+    code, out = run(["-ST", "-ok", "KEY", "-om", "gpt-4o", "session", "review", str(pkg_dir), "--run"])
     assert code == 0
     assert "review passes" in (pkg_dir / "qa" / "sessions" / "review" / "review.md").read_text(encoding="utf-8")
 
@@ -419,7 +419,7 @@ def test_art_bible_draft(tmp_path, monkeypatch) -> None:
     pkg_dir = tmp_path / "g"
     run(["init", str(pkg_dir), "--id", "g", "--title", "G"])
     _patch_sdk(monkeypatch, content='{"title":"Croissant","about":"bakery","look":"warm","palette":["#fff","#000"],"do":["x"],"avoid":["y"]}')
-    code, out = run(["-ST", "-k", "KEY", "-m", "gpt-4o", "art", "bible", str(pkg_dir), "--draft"])
+    code, out = run(["-ST", "-ok", "KEY", "-om", "gpt-4o", "art", "bible", str(pkg_dir), "--draft"])
     assert code == 0
     assert '"Croissant"' in (pkg_dir / "design" / "art-bible.json").read_text(encoding="utf-8")
 

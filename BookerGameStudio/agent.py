@@ -33,9 +33,9 @@ class Agent:
     # ── clients (lazy) ──────────────────────────────────────
     def _openai_client(self):
         if self._oa is None:
-            key = getattr(self.args, "key", None) or os.environ.get("OPENAI_API_KEY")
+            key = getattr(self.args, "oai_key", None) or os.environ.get("OPENAI_API_KEY")
             if not key:
-                raise UsageError("set -k/--key (or OPENAI_API_KEY) to call the model")
+                raise UsageError("set -ok/--oai-key (or OPENAI_API_KEY) to call the model")
             from .openai import OpenAIClient
             self._oa = OpenAIClient.from_args(self.args)
         return self._oa
@@ -57,21 +57,21 @@ class Agent:
 
     # ── model resolution ─────────────────────────────────────
     def _text_model(self) -> str:
-        model = getattr(self.args, "model", None)
+        model = getattr(self.args, "oai_model", None)
         if not model:
-            raise UsageError("set -m/--model for the model call")
+            raise UsageError("set -om/--oai-model for the model call")
         return model
 
     def _vision_model(self) -> str:
-        model = getattr(self.args, "vmodel", None) or getattr(self.args, "model", None)
+        model = getattr(self.args, "oai_vmodel", None) or getattr(self.args, "oai_model", None)
         if not model:
-            raise UsageError("set -vm/--vmodel (or -m/--model) for the vision model")
+            raise UsageError("set -ov/--oai-vmodel (or -om/--oai-model) for the vision model")
         return model
 
     def _image_model(self) -> str:
-        model = getattr(self.args, "tti_model", None) or getattr(self.args, "model", None)
+        model = getattr(self.args, "tti_model", None) or getattr(self.args, "oai_model", None)
         if not model:
-            raise UsageError("set -im/--tti-model (or -m/--model) for the image model")
+            raise UsageError("set -im/--tti-model (or -om/--oai-model) for the image model")
         return model
 
     # ── text / vision calls (OpenAIClient) ───────────────────

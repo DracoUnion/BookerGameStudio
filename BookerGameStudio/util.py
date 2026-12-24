@@ -222,9 +222,9 @@ def create_tti_client(args):
     if tti_type == 'seedance':
         from .seedance import SeedanceClient, DEFAULT_BASE_URL
         key = (getattr(args, 'ttv_key', None) or _os.environ.get('SEEDANCE_API_KEY')
-               or getattr(args, 'tti_key', None) or getattr(args, 'key', None))
+               or getattr(args, 'tti_key', None) or getattr(args, 'oai_key', None))
         host = (getattr(args, 'ttv_host', None) or _os.environ.get('SEEDANCE_BASE_URL')
-                or getattr(args, 'tti_host', None) or getattr(args, 'host', None)
+                or getattr(args, 'tti_host', None) or getattr(args, 'oai_host', None)
                 or DEFAULT_BASE_URL)
         model = (getattr(args, 'ttv_model', None)
                  or getattr(args, 'tti_model', None) or 'seedance-2.0')
@@ -236,11 +236,11 @@ def create_tti_client(args):
         model = getattr(args, 'tti_model', None) or 'MiniMax-H3-Image'
         return MinimaxClient(api_key=key, base_url=host, model=model)
     from .openai import OpenAIClient
-    key = getattr(args, 'tti_key', None) or getattr(args, 'key', None) \
+    key = getattr(args, 'tti_key', None) or getattr(args, 'oai_key', None) \
         or _os.environ.get('OPENAI_API_KEY')
     if not key:
-        raise UsageError('set -ik/--tti-key (or -k/--key / OPENAI_API_KEY) to generate')
-    host = getattr(args, 'tti_host', None) or getattr(args, 'host', None)
+        raise UsageError('set -ik/--tti-key (or -ok/--oai-key / OPENAI_API_KEY) to generate')
+    host = getattr(args, 'tti_host', None) or getattr(args, 'oai_host', None)
     return OpenAIClient(api_key=key, base_url=host, stream=False)
 
 
