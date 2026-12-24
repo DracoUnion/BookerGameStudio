@@ -229,7 +229,7 @@ def _art_make_video(args: argparse.Namespace) -> int:
     downloaded = Agent(args).generate_video(
         prompt, first_frame=getattr(args, "image", None), refs=refs,
         duration=int(getattr(args, "seconds", None) or 8), out_path=out)
-    print(f"✓ {downloaded} ({int(getattr(args, 'seconds', None) or 8)}s, {getattr(args, 'seedance_model', 'seedance-2.0')})")
+    print(f"✓ {downloaded} ({int(getattr(args, 'seconds', None) or 8)}s, {getattr(args, 'ttv_model', 'seedance-2.0')})")
     return EXIT_PASS
 
 

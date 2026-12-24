@@ -61,18 +61,18 @@ def _add_global_llm_args(parser: argparse.ArgumentParser) -> None:
     tti_type = os.environ.get("TTI_API_TYPE", "openai")
 
     parser.add_argument("-v", "--version", action="version", version=f"bgs {__version__}")
-    parser.add_argument("-m", "--model", default=openai_model, help="模型名称")
-    parser.add_argument("-k", "--key", default=openai_key, help="OpenAI API 密钥")
+    parser.add_argument("-om", "--oai-model", default=openai_model, help="模型名称")
+    parser.add_argument("-ok", "--oai-key", default=openai_key, help="OpenAI API 密钥")
     parser.add_argument("-r", "--retry", type=int, default=1_000_000, help="重试次数")
     parser.add_argument("-tm", "--temp", type=float, default=1, help="温度")
     parser.add_argument("-tp", "--top-p", type=float, help="top-p")
     parser.add_argument("-fp", "--frequency-penalty", type=float, help="频率惩罚")
     parser.add_argument("-pp", "--presence-penalty", type=float, help="存在惩罚")
     parser.add_argument("-mt", "--max-tokens", type=int, default=None, help="最大 token 数")
-    parser.add_argument("-H", "--host", default=openai_url, help="API 基础地址（覆盖 OPENAI_BASE_URL）")
+    parser.add_argument("-oh", "--oai-host", default=openai_url, help="API 基础地址（覆盖 OPENAI_BASE_URL）")
     parser.add_argument("--emb", default=os.environ.get("EMB_MODEL_PATH", "moka-ai/m3e-base"),
                         help="嵌入模型路径")
-    parser.add_argument("-vm", "--vmodel", default=openai_vmodel, help="视觉模型名")
+    parser.add_argument("-ov", "--oai-vmodel", default=openai_vmodel, help="视觉模型名")
     parser.add_argument("-ik", "--tti-key", default=tti_key, help="文生图 API 密钥")
     parser.add_argument("-ih", "--tti-host", default=tti_url, help="文生图 API 地址")
     parser.add_argument("-im", "--tti-model", default=tti_model, help="文生图模型名")
@@ -95,14 +95,14 @@ def _add_global_seedance_args(parser: argparse.ArgumentParser) -> None:
     Feed ``seedance.create_client_from_args`` for the image-to-video calls.
     ``--poll-timeout`` backs ``args.poll_timeout``.
     """
-    seed_key = os.environ.get("SEEDANCE_API_KEY")
-    seed_url = os.environ.get("SEEDANCE_BASE_URL")
-    seed_model = os.environ.get("SEEDANCE_MODEL", "")
-    parser.add_argument("-sk", "--seedance-key", default=seed_key,
+    seed_key = os.environ.get("TTV_API_KEY")
+    seed_url = os.environ.get("TTV_BASE_URL")
+    seed_model = os.environ.get("TTV_MODEL", "")
+    parser.add_argument("-vk", "--ttv-key", default=seed_key,
                         help="Seedance API 密钥（环境变量 SEEDANCE_API_KEY）")
-    parser.add_argument("-sh", "--seedance-host", default=seed_url,
+    parser.add_argument("-vh", "--ttv-host", default=seed_url,
                         help="Seedance API 地址（环境变量 SEEDANCE_BASE_URL）")
-    parser.add_argument("-sm", "--seedance-model", default=seed_model,
+    parser.add_argument("-vm", "--ttv-model", default=seed_model,
                         help="图生视频模型名（环境变量 SEEDANCE_MODEL）")
     parser.add_argument("--poll-timeout", type=int, default=600,
                         help="Seedance 轮询总超时（秒）")
